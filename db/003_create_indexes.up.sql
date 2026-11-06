@@ -13,7 +13,6 @@ CREATE INDEX idx_expenses_business_category_date ON expenses (business_id, categ
 CREATE INDEX idx_expenses_business_job ON expenses (business_id, job_id);
 CREATE INDEX idx_feedback_business_date ON feedback (business_id, feedback_date);
 CREATE INDEX idx_feedback_business_product ON feedback (business_id, product_id);
-CREATE INDEX idx_feedback_business_customer ON feedback (business_id, customer_id);
 CREATE INDEX idx_feedback_business_job ON feedback (business_id, job_id);
 CREATE INDEX idx_rejected_rows_business_job_row ON rejected_rows (business_id, job_id, row_number);
 COMMIT;
