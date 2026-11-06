@@ -42,9 +42,9 @@ def _head(raw: bytes):
 
 def _saved_mapping(conn, biz, kind):
     cur = conn.cursor()
-    cur.execute("select mapping from column_mappings where business_id=%s and upload_type=%s", (biz, kind))
-    r = cur.fetchone()
-    return r[0] if r else None
+    cur.execute("select source_column, target_column from column_mappings where business_id=%s and upload_type=%s", (biz, kind))
+    rows = cur.fetchall()
+    return {target: source for source, target in rows} if rows else None
 
 @router.post("/preview")
 async def preview(file: UploadFile = File(...), upload_type: str = Form(...), biz: uuid.UUID = Depends(current_business_id), conn=Depends(get_conn)):
@@ -93,8 +93,9 @@ async def create_upload(file: UploadFile = File(...), upload_type: str = Form(..
     file_key = "%s.csv" % job                                            # where the original is kept (OI-8: local disk now, object storage later)
     cur.execute("""insert into ingestion_jobs(job_id,business_id,upload_type,file_name,file_hash,snapshot_date,status,file_key)
                    values(%s,%s,%s,%s,%s,%s,'pending',%s)""", (str(job), str(biz), upload_type, (file.filename or "upload.csv")[:255], file_hash, snapshot_date, file_key))
-    cur.execute("""insert into column_mappings(business_id,upload_type,mapping) values(%s,%s,%s)
-                   on conflict (business_id,upload_type) do update set mapping=excluded.mapping, updated_at=now()""", (str(biz), upload_type, json.dumps(chosen)))
+    cur.execute("delete from column_mappings where business_id=%s and upload_type=%s", (str(biz), upload_type))
+    for field, col in chosen.items():
+        cur.execute("insert into column_mappings(business_id,upload_type,source_column,target_column) values(%s,%s,%s,%s)", (str(biz), upload_type, col, field))
     os.makedirs(config.UPLOAD_DIR, exist_ok=True)
     with open(os.path.join(config.UPLOAD_DIR, file_key), "wb") as f:       # original file kept (EI-07)
         f.write(raw)

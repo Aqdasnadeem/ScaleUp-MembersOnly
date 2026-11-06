@@ -13,7 +13,7 @@ import app.db  # noqa: E402,F401  (registers the UUID adapter)
 os.environ.setdefault("JWT_SECRET", "test-secret-not-used-anywhere-else")
 TEST_DB = "scaleup_backend_test"
 MIGRATIONS = ROOT.parent / "db"
-UP = ["001_create_core_tables.up.sql", "003_create_indexes.up.sql"]
+UP = ["001_create_core_tables.up.sql", "002_create_rest_tables.up.sql", "003_create_indexes.up.sql"]
 
 @pytest.fixture(scope="session", autouse=True)
 def database(tmp_path_factory):
