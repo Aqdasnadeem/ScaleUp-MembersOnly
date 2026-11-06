@@ -45,7 +45,6 @@ CREATE TABLE ingestion_jobs (
     rejected_rows INTEGER DEFAULT 0 NOT NULL,
     skipped_rows INTEGER DEFAULT 0 NOT NULL,
     returned_rows INTEGER DEFAULT 0 NOT NULL,
-    attempts INTEGER DEFAULT 0 NOT NULL,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     file_key VARCHAR(255),
     message TEXT,
