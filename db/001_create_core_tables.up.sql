@@ -55,8 +55,7 @@ CREATE TABLE ingestion_jobs (
     CONSTRAINT fk_ingestion_jobs_business_id FOREIGN KEY (business_id) REFERENCES businesses(business_id),
     CONSTRAINT chk_jobs_upload_type CHECK (upload_type IN ('sales','inventory','expenses','feedback')),
     CONSTRAINT chk_jobs_status CHECK (status IN ('pending','processing','completed','completed_with_warnings','failed','replaced')),
-    CONSTRAINT chk_jobs_counts CHECK (total_rows >= 0 AND loaded_rows >= 0 AND rejected_rows >= 0 AND skipped_rows >= 0 AND returned_rows >= 0)
-);
+    CONSTRAINT chk_jobs_counts CHECK (total_rows >= 0 AND loaded_rows >= 0 AND rejected_rows >= 0 AND skipped_rows >= 0 AND returned_rows >= 0));
 
 -- Built by the ETL from customer ids in sales
 CREATE TABLE customers (
