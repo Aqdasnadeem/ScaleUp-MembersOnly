@@ -6,6 +6,10 @@ import pytest
 from fastapi.testclient import TestClient
 from app.main import app
 from app import config
+<<<<<<< HEAD
+from app.pipeline import process_job
+=======
+>>>>>>> main
 from tests.conftest import make_token
 from tests.helpers import count
 
@@ -21,6 +25,27 @@ def post(client, auth, text=GOOD, name="sales.csv", **form):
     form.setdefault("upload_type", "sales")
     return client.post("/uploads", headers=auth, files={"file": (name, text.encode(), "text/csv")}, data=form)
 
+<<<<<<< HEAD
+def test_post_returns_202_and_job_id_under_1_second_then_get_status(client, auth, conn, biz):
+    big = H + "".join("O%05d,%02d/09/2026,P%02d,Item,1,50,C%d\n" % (i, i % 28 + 1, i % 40, i % 300) for i in range(10000))
+    t0 = time.time(); r = post(client, auth, big); secs = time.time() - t0
+    print("\nPOST /uploads, 10,000 rows: HTTP %d in %.3f s" % (r.status_code, secs))
+    assert r.status_code == 202 and secs < 1 and r.json()["status"] == "pending"
+    job = r.json()["job_id"]
+    g = client.get("/uploads/" + job, headers=auth).json()
+    assert g["status"] == "pending" and g["upload_type"] == "sales" and g["file_name"] == "sales.csv"
+    process_job(conn, uuid.UUID(job))                                     # the worker (P2-51) would do this
+    g = client.get("/uploads/" + job, headers=auth).json()
+    assert g["status"] == "completed" and g["loaded_rows"] == 10000 and g["error_report"] == []
+
+def test_get_shows_bad_rows_report(client, auth, conn):
+    filler = "".join("F%d,03/10/2026,P9,Pen,1,5,\n" % i for i in range(10))          # keep the bad rows under 20%
+    job = post(client, auth, GOOD + filler + "A3,31/02/2026,P3,Mug,1,5,\n").json()["job_id"]
+    process_job(conn, uuid.UUID(job))
+    g = client.get("/uploads/" + job, headers=auth).json()
+    assert g["status"] == "completed_with_warnings" and g["rejected_rows"] == 1
+    assert g["error_report"] == [{"row": 14, "column": "Date", "reason": "not a real date"}]
+=======
 
 
 def test_post_returns_202_under_1_second(client, biz):
@@ -31,6 +56,7 @@ def test_post_returns_202_under_1_second(client, biz):
     elapsed = time.perf_counter() - start
     assert r.status_code == 202 and "job_id" in r.json()
     assert elapsed < 1.0, "POST /uploads took %.3f s" % elapsed
+>>>>>>> main
 
 def test_no_token_or_bad_token_is_401(client):
     assert client.get("/uploads/" + str(uuid.uuid4())).status_code == 401
@@ -119,7 +145,26 @@ def test_preview_drops_saved_column_missing_from_file_and_uses_suggestion(client
     assert preview["saved_mapping"]["product_name"] == "Item"
     assert "Product" not in preview["saved_mapping"].values()
 
+<<<<<<< HEAD
+def test_same_content_new_name_is_detected_then_skip(client, auth, conn):
+    j = post(client, auth).json()["job_id"]; process_job(conn, uuid.UUID(j))
+    r = post(client, auth, name="renamed.csv")                                                # same content, other file name
+    assert r.status_code == 409 and r.json()["warning"] == "same_file_already_loaded" and r.json()["existing_job_id"] == j
+    assert r.json()["choose"] == ["skip", "replace"]
+    s = post(client, auth, name="renamed.csv", on_duplicate="skip")
+    assert s.status_code == 200 and s.json()["status"] == "skipped"
+    assert post(client, auth, name="renamed.csv", on_duplicate="replace").status_code == 501   # see OI-9
 
+def test_inventory_snapshot_date_is_stored(client, auth, conn):
+    r = post(client, auth, "SKU,Stock\nP1,5\n", upload_type="inventory", snapshot_date="2026-09-01")
+    assert r.status_code == 202
+    assert post(client, auth, "SKU,Stock\nP1,5\n", upload_type="inventory").status_code == 422     # no date column and no as-of date
+    process_job(conn, uuid.UUID(r.json()["job_id"]))
+    c = conn.cursor(); c.execute("select i.snapshot_date from inventory i join ingestion_jobs j using(job_id) where j.job_id=%s", (r.json()["job_id"],))
+    assert str(c.fetchone()[0]) == "2026-09-01"
+=======
+
+>>>>>>> main
 
 def test_original_file_is_kept(client, auth):
     import os
@@ -169,3 +214,11 @@ def test_sku_id_and_current_stock_headers_are_recognised():
     from app.mapping import suggest_mapping
     m = suggest_mapping(["sku_id", "product_name", "current_stock", "snapshot_date"], "inventory")
     assert m["product_code"] == "sku_id" and m["stock_quantity"] == "current_stock"
+<<<<<<< HEAD
+
+def test_sales_upload_missing_required_columns_is_rejected_with_422(client, auth):
+    r = post(client, auth, "order_id,wrong_column\nA1,P1\n")   # sales is the default upload type
+    assert r.status_code == 422
+    assert "not mapped" in r.json()["detail"][0]
+=======
+>>>>>>> main

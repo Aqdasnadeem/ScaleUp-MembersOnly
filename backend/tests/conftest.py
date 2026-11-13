@@ -13,7 +13,11 @@ import app.db  # noqa: E402,F401  (registers the UUID adapter)
 os.environ.setdefault("JWT_SECRET", "test-secret-not-used-anywhere-else")
 TEST_DB = "scaleup_backend_test"
 MIGRATIONS = ROOT.parent / "db"
+<<<<<<< HEAD
+UP = ["001_create_core_tables.up.sql", "002_create_data_tables.up.sql", "003_create_indexes.up.sql"]
+=======
 UP = ["001_create_core_tables.up.sql", "002_create_rest_tables.up.sql", "003_create_indexes.up.sql"]
+>>>>>>> main
 
 @pytest.fixture(scope="session", autouse=True)
 def database(tmp_path_factory):
@@ -48,4 +52,8 @@ def biz(conn):
 
 def make_token(business_id):
     import jwt
+<<<<<<< HEAD
     return jwt.encode({"business_id": str(business_id), "sub": "test-user"}, os.environ["JWT_SECRET"], algorithm="HS256")
+=======
+    return jwt.encode({"business_id": str(business_id), "sub": "test-user"}, os.environ["JWT_SECRET"], algorithm="HS256")
+>>>>>>> main

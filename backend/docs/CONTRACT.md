@@ -19,6 +19,11 @@ Errors have the form `{"detail": "<text>"}`; a 422 from input checks has `detail
 
 Job `status` follows BR-12: `completed_with_warnings` only when at least one row was rejected; skipped duplicates and merged lines are explained in `message` and do not change the status. Values: `pending` (saved, waiting for the worker) -> `processing` -> `completed` / `completed_with_warnings` / `failed`. (`replaced` exists in the database for a later milestone.) `error_report` is a list of `{row, column, reason}` (max 1,000 entries; `rejected_rows` has the exact count). `message` is the plain-language note or failure reason. Rows skipped because they were already saved, and repeated lines merged, are only reported inside `message`.
 
+<<<<<<< HEAD
+Run the P2-51 worker as a separate process with `python -m app.worker` from `backend/`. It claims the oldest pending job in a transaction using `FOR UPDATE SKIP LOCKED`, then runs validation, cleaning/transformation and loading. Only temporary database/network failures are retried: at most three total attempts, waiting 2 seconds and then 4 seconds between retries. Structural CSV errors and files above the bad-row threshold fail without loading data. A processing job whose `started_at` is more than 15 minutes old is eligible to return to `pending` for recovery.
+
+=======
+>>>>>>> main
 Poll `GET /uploads/{job_id}` every 1 to 2 seconds until the status is `completed`, `completed_with_warnings` or `failed`.
 
 Ticket wording note: ticket P2-51 says "queued / running / done" and `error_message`; the real names are `pending / processing / completed` and `message` + `error_report` (as in SRS FR-UP-04).
