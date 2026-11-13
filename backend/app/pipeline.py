@@ -16,6 +16,7 @@ from .loader import bulk_load, cost_conflicts, remove_job_rows
 class TemporaryFailure(Exception):
     """The job itself is fine; the database (or network) had a problem. Worth another try."""
 
+<<<<<<< HEAD
 def _is_transient_load_error(error):
     """Recognize connection-loss RuntimeErrors from adapters that do not use psycopg exceptions."""
     if not isinstance(error, RuntimeError):
@@ -35,6 +36,8 @@ def _is_transient_load_error(error):
         )
     )
 
+=======
+>>>>>>> main
 def _report(issues):
     return [i.model_dump() for i in issues[:config.ERROR_REPORT_MAX]]
 
@@ -51,20 +54,29 @@ def save_rejected(cur, job, issues):
 def _fail(conn, job, msg, total=0, issues=(), returned=0):
     cur = conn.cursor()
     save_rejected(cur, job, issues)
+<<<<<<< HEAD
     cur.execute("update ingestion_jobs set status='failed', total_rows=%s, loaded_rows=0, skipped_rows=0, rejected_rows=%s, returned_rows=%s, message=%s, error_report=%s, completed_at=now() where job_id=%s",
+=======
+    cur.execute("update ingestion_jobs set status='failed', total_rows=%s, loaded_rows=0, rejected_rows=%s, returned_rows=%s, message=%s, error_report=%s, completed_at=now() where job_id=%s",
+>>>>>>> main
                 (total, len(issues), returned, msg, json.dumps(_report(list(issues))), job))
     conn.commit()
     return dict(status="failed", job_id=job, loaded=0, skipped=0, returned=returned, issues=list(issues), message=msg)
 
 def process_job(conn, job_id, replace_job=None):
     cur = conn.cursor()
+<<<<<<< HEAD
     cur.execute("""select j.business_id, j.upload_type, j.snapshot_date, b.date_format,
                           j.status, j.total_rows, j.loaded_rows, j.skipped_rows,
                           j.rejected_rows, j.returned_rows, j.message, j.error_report
+=======
+    cur.execute("""select j.business_id, j.upload_type, j.snapshot_date, b.date_format
+>>>>>>> main
                    from ingestion_jobs j join businesses b using (business_id) where j.job_id=%s""", (job_id,))
     row = cur.fetchone()
     if not row:
         raise LookupError("job not found")
+<<<<<<< HEAD
     biz, kind, snapshot, date_format, status, total, loaded, skipped, rejected, returned, message, error_report = row
     if status in ("completed", "completed_with_warnings", "failed", "replaced"):
         issues = error_report or []
@@ -79,6 +91,13 @@ def process_job(conn, job_id, replace_job=None):
     m = cur.fetchone()
     mapping = m[0] if m else {}
     cur.execute("update ingestion_jobs set status='processing', started_at=coalesce(started_at, now()) where job_id=%s", (job_id,))
+=======
+    biz, kind, snapshot, date_format = row
+    cur.execute("select mapping from column_mappings where business_id=%s and upload_type=%s", (biz, kind))
+    m = cur.fetchone()
+    mapping = m[0] if m else {}
+    cur.execute("update ingestion_jobs set status='processing' where job_id=%s", (job_id,))
+>>>>>>> main
     conn.commit()
     try:
         cur.execute("select file_key from ingestion_jobs where job_id=%s", (job_id,))
@@ -140,6 +159,7 @@ def process_job(conn, job_id, replace_job=None):
         raise TemporaryFailure("%s: %s" % (type(e).__name__, str(e).splitlines()[0] if str(e) else ""))
     except Exception as e:                                 # nothing partial is left behind
         conn.rollback()
+<<<<<<< HEAD
         if _is_transient_load_error(e):
             message = "internal error: %s: %s" % (type(e).__name__, str(e).splitlines()[0])
             cur = conn.cursor()
@@ -161,6 +181,8 @@ def process_job(conn, job_id, replace_job=None):
                 message=message,
                 retryable=True,
             )
+=======
+>>>>>>> main
         return _fail(conn, job_id, "internal error: %s: %s" % (type(e).__name__, str(e).splitlines()[0]), total, issues)
 
 if __name__ == "__main__":                                  # python -m app.pipeline <job_id>   (demo helper)

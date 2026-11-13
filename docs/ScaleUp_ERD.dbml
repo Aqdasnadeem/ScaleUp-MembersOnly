@@ -1,0 +1,268 @@
+Project ScaleUp {
+  database_type: 'PostgreSQL'
+  Note: 'ERD based on current migrations 001, 002 and 003'
+}
+
+// 1. BUSINESSES
+Table businesses {
+  business_id UUID [pk, default: `gen_random_uuid()`]
+  business_name varchar(255) [not null]
+  currency char(3) [not null, default: 'PKR']
+  date_format varchar(10) [not null, default: 'DD/MM/YYYY']
+  low_stock_threshold int [not null, default: 10]
+  created_at timestamptz [not null, default: `now()`]
+
+  checks {
+    `date_format IN ('DD/MM/YYYY','MM/DD/YYYY')` [name: 'chk_businesses_date_format']
+    `low_stock_threshold >= 0` [name: 'chk_businesses_low_stock']
+  }
+}
+
+// 2. USERS
+Table users {
+  user_id UUID [pk, default: `gen_random_uuid()`]
+  business_id UUID [not null]
+  email varchar(255) [not null, unique]
+  password_hash varchar(255) [not null]
+  created_at timestamptz [not null, default: `now()`]
+}
+
+// 3. INGESTION JOBS
+Table ingestion_jobs {
+  job_id UUID [pk, default: `gen_random_uuid()`]
+  business_id UUID [not null]
+  upload_type varchar(20) [not null]
+  file_name varchar(255) [not null]
+  file_hash char(64) [not null]
+  snapshot_date date
+  status varchar(30) [not null, default: 'pending']
+  total_rows int [not null, default: 0]
+  loaded_rows int [not null, default: 0]
+  rejected_rows int [not null, default: 0]
+  skipped_rows int [not null, default: 0]
+  returned_rows int [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+  file_key varchar(255)
+  message text
+  error_report jsonb
+  started_at timestamptz
+  completed_at timestamptz
+
+  indexes {
+    (business_id, job_id) [unique, name: 'uq_ingestion_jobs_business_job']
+    (business_id, file_hash) [name: 'idx_jobs_business_hash']
+  }
+
+  checks {
+    `upload_type IN ('sales','inventory','expenses','feedback')` [name: 'chk_jobs_upload_type']
+    `status IN ('pending','processing','completed','completed_with_warnings','failed','replaced')` [name: 'chk_jobs_status']
+    `total_rows >= 0 AND loaded_rows >= 0 AND rejected_rows >= 0 AND skipped_rows >= 0 AND returned_rows >= 0` [name: 'chk_jobs_counts']
+  }
+}
+
+// 4. CUSTOMERS
+Table customers {
+  customer_id bigint [pk, increment]
+  business_id UUID [not null]
+  job_id UUID [not null]
+  customer_key varchar(255) [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (business_id, customer_key) [unique, name: 'uq_customers_business_key']
+    (business_id, customer_id) [unique, name: 'uq_customers_business_customer_id']
+    (job_id) [name: 'idx_customers_job']
+  }
+}
+
+// 5. PRODUCTS
+Table products {
+  product_id bigint [pk, increment]
+  business_id UUID [not null]
+  job_id UUID [not null]
+  product_key varchar(255) [not null]
+  product_name varchar(255)
+  category varchar(100)
+  cost_price numeric(12,2)
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (business_id, product_key) [unique, name: 'uq_products_business_key']
+    (business_id, product_id) [unique, name: 'uq_products_business_product_id']
+    (job_id) [name: 'idx_products_job']
+  }
+
+  checks {
+    `cost_price IS NULL OR cost_price >= 0` [name: 'chk_products_cost']
+  }
+}
+
+// 6. SALES
+Table sales {
+  sale_id bigint [pk, increment]
+  business_id UUID [not null]
+  job_id UUID [not null]
+  product_id bigint [not null]
+  customer_id bigint
+  order_id varchar(100) [not null]
+  sale_date date [not null]
+  quantity int [not null]
+  unit_price numeric(12,2) [not null]
+  total_amount numeric(14,2) [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (business_id, order_id, product_id) [unique, name: 'uq_sales_business_order_product']
+    (business_id, sale_date) [name: 'idx_sales_business_date']
+    (product_id) [name: 'idx_sales_product']
+    (customer_id) [name: 'idx_sales_customer']
+    (job_id) [name: 'idx_sales_job']
+  }
+
+  checks {
+    `quantity > 0` [name: 'chk_sales_quantity']
+    `unit_price >= 0` [name: 'chk_sales_unit_price']
+    `total_amount >= 0` [name: 'chk_sales_total']
+  }
+}
+
+// 7. INVENTORY
+Table inventory {
+  inventory_id bigint [pk, increment]
+  business_id UUID [not null]
+  job_id UUID [not null]
+  product_id bigint [not null]
+  snapshot_date date [not null]
+  stock_quantity int [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (business_id, product_id, snapshot_date) [unique, name: 'uq_inventory_business_product_date']
+    (job_id) [name: 'idx_inventory_job']
+  }
+
+  checks {
+    `stock_quantity >= 0` [name: 'chk_inventory_stock']
+  }
+}
+
+// 8. EXPENSES
+Table expenses {
+  expense_id bigint [pk, increment]
+  business_id UUID [not null]
+  job_id UUID [not null]
+  amount numeric(12,2) [not null]
+  category varchar(100) [not null]
+  description text
+  expense_date date [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (business_id, job_id) [name: 'idx_expenses_business_job']
+    (business_id, expense_date) [name: 'idx_expenses_business_date']
+    (business_id, category, expense_date) [name: 'idx_expenses_business_category_date']
+  }
+
+  checks {
+    `amount > 0 AND amount <> 'NaN'::NUMERIC` [name: 'chk_expenses_amount']
+    `length(btrim(category)) > 0` [name: 'chk_expenses_category']
+  }
+}
+
+// 9. FEEDBACK
+Table feedback {
+  feedback_id bigint [pk, increment]
+  business_id UUID [not null]
+  job_id UUID [not null]
+  customer_id bigint
+  product_id bigint
+  rating smallint [not null]
+  comments text
+  feedback_date date [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (business_id, feedback_date) [name: 'idx_feedback_business_date']
+    (business_id, product_id) [name: 'idx_feedback_business_product']
+    (business_id, customer_id) [name: 'idx_feedback_business_customer']
+    (business_id, job_id) [name: 'idx_feedback_business_job']
+  }
+
+  checks {
+    `rating BETWEEN 1 AND 5` [name: 'chk_feedback_rating']
+  }
+}
+
+// 10. COLUMN MAPPINGS
+Table column_mappings {
+  mapping_id bigint [pk, increment]
+  business_id UUID [not null]
+  upload_type varchar(20) [not null]
+  source_column varchar(255) [not null]
+  target_column varchar(255) [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (business_id, upload_type, source_column) [unique, name: 'uq_column_mappings_business_source']
+  }
+
+  checks {
+    `upload_type IN ('sales','inventory','expenses','feedback')` [name: 'chk_column_mappings_upload_type']
+    `length(btrim(source_column)) > 0` [name: 'chk_column_mappings_source']
+    `length(btrim(target_column)) > 0` [name: 'chk_column_mappings_target']
+  }
+}
+
+// 11. REJECTED ROWS
+Table rejected_rows {
+  rejected_row_id bigint [pk, increment]
+  business_id UUID [not null]
+  job_id UUID [not null]
+  row_number int [not null]
+  row_data jsonb [not null]
+  column_name varchar(255) [not null]
+  reason text [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (job_id, row_number, column_name, reason) [unique, name: 'uq_rejected_rows_job_row_column_reason']
+    (business_id, job_id, row_number) [name: 'idx_rejected_rows_business_job_row']
+  }
+
+  checks {
+    `row_number > 0` [name: 'chk_rejected_rows_row_number']
+    `jsonb_typeof(row_data) = 'object'` [name: 'chk_rejected_rows_row_data']
+    `length(btrim(column_name)) > 0` [name: 'chk_rejected_rows_column']
+    `length(btrim(reason)) > 0` [name: 'chk_rejected_rows_reason']
+  }
+}
+
+// BUSINESS RELATIONSHIPS
+Ref: businesses.business_id < users.business_id
+Ref: businesses.business_id < ingestion_jobs.business_id
+Ref: businesses.business_id < customers.business_id
+Ref: businesses.business_id < products.business_id
+Ref: businesses.business_id < sales.business_id
+Ref: businesses.business_id < inventory.business_id
+Ref: businesses.business_id < expenses.business_id
+Ref: businesses.business_id < feedback.business_id
+Ref: businesses.business_id < column_mappings.business_id
+Ref: businesses.business_id < rejected_rows.business_id
+
+// INGESTION JOB RELATIONSHIPS
+Ref: ingestion_jobs.job_id < customers.job_id
+Ref: ingestion_jobs.job_id < products.job_id
+Ref: ingestion_jobs.job_id < sales.job_id
+Ref: ingestion_jobs.job_id < inventory.job_id
+
+Ref: expenses.(business_id, job_id) > ingestion_jobs.(business_id, job_id)
+Ref: feedback.(business_id, job_id) > ingestion_jobs.(business_id, job_id)
+Ref: rejected_rows.(business_id, job_id) > ingestion_jobs.(business_id, job_id)
+
+// PRODUCT AND CUSTOMER RELATIONSHIPS
+Ref: products.product_id < sales.product_id
+Ref: customers.customer_id < sales.customer_id
+Ref: products.product_id < inventory.product_id
+
+Ref: feedback.(business_id, customer_id) > customers.(business_id, customer_id)
+Ref: feedback.(business_id, product_id) > products.(business_id, product_id)
