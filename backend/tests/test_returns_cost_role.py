@@ -100,9 +100,10 @@ def test_bad_rows_are_saved_in_rejected_rows_and_match_the_report(conn, biz):
     r = process_job(conn, job)
     assert r["status"] == "completed_with_warnings"
     c = conn.cursor()
-    c.execute("select row_number, column_name, reason from rejected_rows where job_id=%s order by row_number", (str(job),))
+    c.execute("select row_number, row_data, column_name, reason from rejected_rows where job_id=%s order by row_number", (str(job),))
     rows = c.fetchall()
-    assert len(rows) == 1 and rows[0][0] == 8 and rows[0][1] and rows[0][2]
+    assert len(rows) == 1 and rows[0][0] == 8 and rows[0][2] and rows[0][3]
+    assert rows[0][1]["Date"] == "not-a-date"
     c.execute("select rejected_rows, error_report from ingestion_jobs where job_id=%s", (str(job),))
     n, rep = c.fetchone()
     assert n == len(rows) == len(rep) and rep[0]["row"] == rows[0][0]
@@ -116,6 +117,8 @@ def test_a_failed_file_also_keeps_its_bad_rows_and_a_good_file_has_none(conn, bi
     c = conn.cursor()
     c.execute("select count(*) from rejected_rows where job_id=%s", (str(j1),)); assert c.fetchone()[0] == 5
     c.execute("select count(*) from rejected_rows where job_id=%s", (str(j2),)); assert c.fetchone()[0] == 0
+    c.execute("select row_data from rejected_rows where job_id=%s order by row_number limit 1", (str(j1),))
+    assert c.fetchone()[0]["Order No"] == "A1"
 
 def test_running_the_same_job_again_does_not_double_the_rejected_rows(conn, biz):
     text = H + "".join("A%d,03/10/2026,P%d,Item %d,1,5,\n" % (i, i, i) for i in range(1, 7)) + "A7,not-a-date,P7,Cap,1,5,\n"

@@ -157,7 +157,9 @@ class ExpenseRow(_Row):
     def _amt(cls, v):
         a = C.parse_number(v)
         if a < 0: raise C.CleaningError("negative amount (refunds not supported yet)")
-        return C.money(a)
+        a = C.money(a)
+        if a == 0: raise C.CleaningError("must be greater than zero")
+        return a
     @field_validator("description", mode="before")
     @classmethod
     def _desc(cls, v): return C.clean_text(v, 10000, required=False)
@@ -168,6 +170,7 @@ class FeedbackRow(_Row):
     rating: Optional[int] = None
     review_id: Optional[str] = None
     product_name: Optional[str] = None
+    customer_key: Optional[str] = None
 
     @field_validator("date", mode="before")
     @classmethod
@@ -188,6 +191,9 @@ class FeedbackRow(_Row):
     @field_validator("product_name", mode="before")
     @classmethod
     def _pn(cls, v): return C.clean_name(v, 255, required=False)
+    @field_validator("customer_key", mode="before")
+    @classmethod
+    def _customer_key(cls, v): return None if v is None else C.clean_text(v, 255, required=False)
 
 MODELS = {"sales": SalesRow, "inventory": InventoryRow, "expenses": ExpenseRow, "feedback": FeedbackRow}
 

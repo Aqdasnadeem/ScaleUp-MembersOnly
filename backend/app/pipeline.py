@@ -9,14 +9,13 @@ import sys
 import psycopg2
 from . import cleaning as C, config
 from .mapping import check_mapping
-from .schemas import validate_rows
+from .schemas import RowIssue, validate_rows
 from .transform import transform
 from .loader import bulk_load, cost_conflicts, remove_job_rows
 
 class TemporaryFailure(Exception):
     """The job itself is fine; the database (or network) had a problem. Worth another try."""
 
-<<<<<<< HEAD
 def _is_transient_load_error(error):
     """Recognize connection-loss RuntimeErrors from adapters that do not use psycopg exceptions."""
     if not isinstance(error, RuntimeError):
@@ -36,47 +35,39 @@ def _is_transient_load_error(error):
         )
     )
 
-=======
->>>>>>> main
 def _report(issues):
     return [i.model_dump() for i in issues[:config.ERROR_REPORT_MAX]]
 
-def save_rejected(cur, job, issues):
+def save_rejected(cur, job, issues, row_data_by_number=None):
     """Writes the bad rows into rejected_rows (row number, column, reason), at most ERROR_REPORT_MAX per job.
     Runs in the same transaction as the load; an earlier attempt's rows of the same job are removed first, so a retry never doubles them."""
     cur.execute("select business_id from ingestion_jobs where job_id=%s", (job,))
     biz = cur.fetchone()[0]
     cur.execute("delete from rejected_rows where job_id=%s", (job,))
     for i in list(issues)[:config.ERROR_REPORT_MAX]:
-        cur.execute("insert into rejected_rows(business_id,job_id,row_number,column_name,reason) values(%s,%s,%s,%s,%s)",
-                    (biz, job, i.row, (i.column or None) and i.column[:255], i.reason))
+        if row_data_by_number is None or i.row not in row_data_by_number:
+            raise ValueError("source row data is missing for rejected row %s" % i.row)
+        row_data = row_data_by_number[i.row]
+        cur.execute("insert into rejected_rows(business_id,job_id,row_number,row_data,column_name,reason) values(%s,%s,%s,%s,%s,%s)",
+                    (biz, job, i.row, json.dumps(row_data), (i.column or None) and i.column[:255], i.reason))
 
-def _fail(conn, job, msg, total=0, issues=(), returned=0):
+def _fail(conn, job, msg, total=0, issues=(), returned=0, row_data_by_number=None):
     cur = conn.cursor()
-    save_rejected(cur, job, issues)
-<<<<<<< HEAD
+    save_rejected(cur, job, issues, row_data_by_number)
     cur.execute("update ingestion_jobs set status='failed', total_rows=%s, loaded_rows=0, skipped_rows=0, rejected_rows=%s, returned_rows=%s, message=%s, error_report=%s, completed_at=now() where job_id=%s",
-=======
-    cur.execute("update ingestion_jobs set status='failed', total_rows=%s, loaded_rows=0, rejected_rows=%s, returned_rows=%s, message=%s, error_report=%s, completed_at=now() where job_id=%s",
->>>>>>> main
                 (total, len(issues), returned, msg, json.dumps(_report(list(issues))), job))
     conn.commit()
     return dict(status="failed", job_id=job, loaded=0, skipped=0, returned=returned, issues=list(issues), message=msg)
 
 def process_job(conn, job_id, replace_job=None):
     cur = conn.cursor()
-<<<<<<< HEAD
     cur.execute("""select j.business_id, j.upload_type, j.snapshot_date, b.date_format,
                           j.status, j.total_rows, j.loaded_rows, j.skipped_rows,
                           j.rejected_rows, j.returned_rows, j.message, j.error_report
-=======
-    cur.execute("""select j.business_id, j.upload_type, j.snapshot_date, b.date_format
->>>>>>> main
                    from ingestion_jobs j join businesses b using (business_id) where j.job_id=%s""", (job_id,))
     row = cur.fetchone()
     if not row:
         raise LookupError("job not found")
-<<<<<<< HEAD
     biz, kind, snapshot, date_format, status, total, loaded, skipped, rejected, returned, message, error_report = row
     if status in ("completed", "completed_with_warnings", "failed", "replaced"):
         issues = error_report or []
@@ -91,13 +82,6 @@ def process_job(conn, job_id, replace_job=None):
     m = cur.fetchone()
     mapping = m[0] if m else {}
     cur.execute("update ingestion_jobs set status='processing', started_at=coalesce(started_at, now()) where job_id=%s", (job_id,))
-=======
-    biz, kind, snapshot, date_format = row
-    cur.execute("select mapping from column_mappings where business_id=%s and upload_type=%s", (biz, kind))
-    m = cur.fetchone()
-    mapping = m[0] if m else {}
-    cur.execute("update ingestion_jobs set status='processing' where job_id=%s", (job_id,))
->>>>>>> main
     conn.commit()
     try:
         cur.execute("select file_key from ingestion_jobs where job_id=%s", (job_id,))
@@ -106,21 +90,47 @@ def process_job(conn, job_id, replace_job=None):
         header, norm, recs, warn = C.read_csv(raw)
     except (C.FileProblem, FileNotFoundError) as e:
         return _fail(conn, job_id, str(e) if isinstance(e, C.FileProblem) else "uploaded file is missing on the server")
+    row_data_by_number = {
+        row_number: dict(zip(header, cells))
+        for row_number, cells in recs
+    }
     problems = check_mapping(kind, mapping, header, snapshot)
     if problems:
         return _fail(conn, job_id, "; ".join(problems))
     res = validate_rows(kind, header, norm, recs, mapping, date_format, snapshot)
     issues = list(res.issues)
+    if kind == "feedback":
+        customer_rows = [(rn, row.customer_key) for rn, row in res.good if row.customer_key]
+        customer_keys = sorted({key for _, key in customer_rows})
+        if customer_keys:
+            cur.execute(
+                "select customer_key from customers where business_id=%s and customer_key=any(%s) for key share",
+                (biz, customer_keys),
+            )
+            known_keys = {row[0] for row in cur.fetchall()}
+            customer_column = mapping.get("customer_key", "customer_key")[:255]
+            unknown_rows = {rn for rn, key in customer_rows if key not in known_keys}
+            issues.extend(
+                RowIssue(
+                    row=rn,
+                    column=customer_column,
+                    reason="customer key does not exist for this business",
+                )
+                for rn, key in customer_rows
+                if key not in known_keys
+            )
+            if unknown_rows:
+                res.good = [(rn, row) for rn, row in res.good if rn not in unknown_rows]
     total = res.total_rows
     returned = res.returned
     base = total - returned                               # returns are not bad rows: they stay out of the 20% rule (sir, 5 Nov)
     limit_msg = "more than %d%% of rows are bad; nothing saved" % int(config.BAD_ROW_LIMIT * 100)
     if base and len(issues) / base > config.BAD_ROW_LIMIT:
-        return _fail(conn, job_id, limit_msg, total, issues, returned)
+        return _fail(conn, job_id, limit_msg, total, issues, returned, row_data_by_number)
     rows, extra, merged = transform(kind, res.good)
     issues += extra
     if base and len(issues) / base > config.BAD_ROW_LIMIT:
-        return _fail(conn, job_id, limit_msg, total, issues, returned)
+        return _fail(conn, job_id, limit_msg, total, issues, returned, row_data_by_number)
     try:                                                   # ---- one transaction: all or nothing (NFR-REL-01)
         if replace_job:
             remove_job_rows(cur, biz, kind, replace_job)
@@ -148,7 +158,7 @@ def process_job(conn, job_id, replace_job=None):
             if cur.fetchone()[0] and any(r["pn"] for r in rows):
                 notes.append("some feedback rows name a product that does not exist; saved without a product link")
         status = "completed_with_warnings" if issues else "completed"      # BR-12: only bad rows make a warning; skipped/merged lines are explained in the message
-        save_rejected(cur, job_id, issues)
+        save_rejected(cur, job_id, issues, row_data_by_number)
         cur.execute("update ingestion_jobs set status=%s, total_rows=%s, loaded_rows=%s, rejected_rows=%s, skipped_rows=%s, returned_rows=%s, message=%s, error_report=%s, completed_at=now() where job_id=%s",
                     (status, total, loaded, len(issues), skipped, returned, "; ".join(notes) or None, json.dumps(_report(issues)), job_id))
         conn.commit()
@@ -159,7 +169,6 @@ def process_job(conn, job_id, replace_job=None):
         raise TemporaryFailure("%s: %s" % (type(e).__name__, str(e).splitlines()[0] if str(e) else ""))
     except Exception as e:                                 # nothing partial is left behind
         conn.rollback()
-<<<<<<< HEAD
         if _is_transient_load_error(e):
             message = "internal error: %s: %s" % (type(e).__name__, str(e).splitlines()[0])
             cur = conn.cursor()
@@ -181,9 +190,14 @@ def process_job(conn, job_id, replace_job=None):
                 message=message,
                 retryable=True,
             )
-=======
->>>>>>> main
-        return _fail(conn, job_id, "internal error: %s: %s" % (type(e).__name__, str(e).splitlines()[0]), total, issues)
+        return _fail(
+            conn,
+            job_id,
+            "internal error: %s: %s" % (type(e).__name__, str(e).splitlines()[0]),
+            total,
+            issues,
+            row_data_by_number=row_data_by_number,
+        )
 
 if __name__ == "__main__":                                  # python -m app.pipeline <job_id>   (demo helper)
     from .db import connect
