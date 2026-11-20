@@ -67,6 +67,28 @@ def test_failure_in_the_middle_leaves_no_partial_data(conn, biz, monkeypatch):
     assert r["status"] == "failed" and "internal error" in r["message"]
     assert count(conn, "sales", biz) == 0 and count(conn, "products", biz) == 0 and count(conn, "customers", biz) == 0
 
+def test_internal_failure_keeps_rejected_source_row(conn, biz, monkeypatch):
+    text = sales_file(5) + "A00005,not-a-date,P05,Item 05,1,55,C005\n"
+
+    def fail_load(*args):
+        raise RuntimeError("unexpected loader failure")
+
+    monkeypatch.setattr("app.pipeline.bulk_load", fail_load)
+    result = process_job(conn, new_job(conn, biz, "sales", text))
+
+    assert result["status"] == "failed" and "unexpected loader failure" in result["message"]
+    cur = conn.cursor()
+    cur.execute("select row_number, row_data from rejected_rows where job_id=%s", (result["job_id"],))
+    assert cur.fetchone() == (7, {
+        "Order No": "A00005",
+        "Date": "not-a-date",
+        "SKU": "P05",
+        "Product": "Item 05",
+        "Qty": "1",
+        "Unit Price": "55",
+        "Customer": "C005",
+    })
+
 def test_retry_after_failure_adds_each_row_once(conn, biz, monkeypatch):
     text = sales_file(30)
     j = new_job(conn, biz, "sales", text)
@@ -113,6 +135,75 @@ def test_feedback_links_known_product_only(conn, biz):
     process_job(conn, new_job(conn, biz, "sales", H + "A1,03/10/2026,P1,Pen,1,10,\n"))
     r = process_job(conn, new_job(conn, biz, "feedback", "Date,Review,Product\n03/10/2026,Nice,Pen\n03/10/2026,Fine,Ghost\n"))
     assert r["loaded"] == 2 and "does not exist" in r["message"]
+
+def test_feedback_links_known_customer(conn, biz):
+    process_job(conn, new_job(conn, biz, "sales", H + "A1,03/10/2026,P1,Pen,1,10,C1\n"))
+    mapping = {"date": "Date", "review_text": "Review", "customer_key": "Customer Ref"}
+    job = new_job(conn, biz, "feedback", "Date,Review,Customer Ref\n03/10/2026,Nice,C1\n", mapping=mapping)
+
+    result = process_job(conn, job)
+
+    cur = conn.cursor()
+    cur.execute("""select f.customer_id, c.customer_id
+                   from feedback f join customers c
+                     on c.business_id=f.business_id and c.customer_key='C1'
+                   where f.job_id=%s""", (str(job),))
+    feedback_customer_id, customer_id = cur.fetchone()
+    assert result["status"] == "completed" and feedback_customer_id == customer_id
+
+def test_feedback_unknown_customer_is_rejected_with_source_row(conn, biz):
+    mapping = {"date": "Date", "review_text": "Review", "customer_key": "Customer Ref"}
+    job = new_job(conn, biz, "feedback", "Date,Review,Customer Ref\n03/10/2026,Nice,missing\n", mapping=mapping)
+
+    result = process_job(conn, job)
+
+    assert result["status"] == "failed"
+    assert result["issues"][0].column == "Customer Ref"
+    assert result["issues"][0].reason == "customer key does not exist for this business"
+    cur = conn.cursor()
+    cur.execute("select row_data, reason from rejected_rows where job_id=%s", (str(job),))
+    row_data, reason = cur.fetchone()
+    assert row_data["Customer Ref"] == "missing" and reason == result["issues"][0].reason
+    assert count(conn, "feedback", biz) == 0
+
+def test_feedback_without_customer_mapping_remains_unassociated(conn, biz):
+    job = new_job(conn, biz, "feedback", "Date,Review\n03/10/2026,Nice\n")
+
+    result = process_job(conn, job)
+
+    cur = conn.cursor()
+    cur.execute("select customer_id from feedback where job_id=%s", (str(job),))
+    assert result["status"] == "completed" and cur.fetchone()[0] is None
+
+def test_feedback_customer_lookup_is_business_scoped(conn, biz):
+    cur = conn.cursor()
+    cur.execute("insert into businesses(business_name,date_format) values('Other','DD/MM/YYYY') returning business_id")
+    other_biz = cur.fetchone()[0]
+    conn.commit()
+    process_job(conn, new_job(conn, other_biz, "sales", H + "A1,03/10/2026,P1,Pen,1,10,C1\n"))
+    mapping = {"date": "Date", "review_text": "Review", "customer_key": "Customer Ref"}
+    job = new_job(conn, biz, "feedback", "Date,Review,Customer Ref\n03/10/2026,Nice,C1\n", mapping=mapping)
+
+    result = process_job(conn, job)
+
+    assert result["status"] == "failed"
+    assert result["issues"][0].reason == "customer key does not exist for this business"
+    cur.execute("select count(*) from feedback where job_id=%s", (str(job),))
+    assert cur.fetchone()[0] == 0
+
+def test_zero_expense_is_recorded_as_a_rejected_row(conn, biz):
+    text = "Date,Category,Amount\n" + "".join(
+        "03/10/2026,Category %d,%d\n" % (i, i) for i in range(1, 6)
+    ) + "03/10/2026,Zero,0\n"
+
+    result = process_job(conn, new_job(conn, biz, "expenses", text))
+
+    assert result["status"] == "completed_with_warnings"
+    cur = conn.cursor()
+    cur.execute("select row_data, reason from rejected_rows where job_id=%s", (str(result["job_id"]),))
+    row_data, reason = cur.fetchone()
+    assert row_data["Amount"] == "0" and reason == "must be greater than zero"
+    assert count(conn, "expenses", biz) == 5
 
 def test_feedback_duplicate_is_skipped_on_second_load(conn, biz):
     process_job(conn, new_job(conn, biz, "sales", H + "A1,03/10/2026,P1,Pen,1,10,\n"))

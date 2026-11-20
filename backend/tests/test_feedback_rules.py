@@ -73,6 +73,9 @@ def test_f4_product_name_is_trimmed_lowercase_and_optional():
     assert feedback(product_name=" Blue Pen ").product_name == "blue pen"
     assert feedback(product_name="   ").product_name is None
 
+def test_f4_customer_key_is_trimmed_and_optional():
+    assert feedback(customer_key=" C-001 ").customer_key == "C-001"
+    assert feedback(customer_key="   ").customer_key is None
 
 def test_f5_date_uses_configured_day_and_month_order():
     dd_mm = FeedbackRow.model_validate(

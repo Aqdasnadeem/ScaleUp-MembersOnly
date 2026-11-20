@@ -69,12 +69,14 @@ def bulk_load(cur, biz, job, kind, rows):
         cur.execute("""insert into expenses(business_id,job_id,expense_date,category,amount,description,row_hash)
             select %s::uuid,%s::uuid,d,cat,a,nullif(descr,''),h from stg order by h on conflict (business_id,row_hash) do nothing""", (biz, job))
         return cur.rowcount
-    _copy(cur, "create temp table stg(d date, txt text, rt int, rid text, pn text, h text) on commit drop",
-          [(r["d"], r["txt"], "" if r["rt"] is None else r["rt"], r["rid"] or "", r["pn"] or "", r["hash"]) for r in rows])
-    cur.execute("""insert into feedback(business_id,job_id,product_id,feedback_date,review_text,rating,review_id,row_hash)
-        select %s::uuid,%s::uuid,
+    _copy(cur, "create temp table stg(d date, txt text, rt int, rid text, pn text, ckey text, h text) on commit drop",
+          [(r["d"], r["txt"], "" if r["rt"] is None else r["rt"], r["rid"] or "", r["pn"] or "", r["ckey"] or "", r["hash"]) for r in rows])
+    cur.execute("""insert into feedback(business_id,job_id,customer_id,product_id,feedback_date,review_text,rating,review_id,row_hash)
+        select %s::uuid,%s::uuid,c.customer_id,
           (select p.product_id from products p where p.business_id=%s and (p.product_key=s.pn or p.product_name=s.pn) order by (p.product_key=s.pn) desc, p.product_id limit 1),
-          s.d,s.txt,s.rt,nullif(s.rid,''),s.h from stg s order by s.h on conflict (business_id,row_hash) do nothing""", (biz, job, biz))
+          s.d,s.txt,s.rt,nullif(s.rid,''),s.h from stg s
+        left join customers c on c.business_id=%s and c.customer_key=nullif(s.ckey,'')
+        order by s.h on conflict (business_id,row_hash) do nothing""", (biz, job, biz, biz))
     return cur.rowcount
 
 def remove_job_rows(cur, biz, kind, old_job):

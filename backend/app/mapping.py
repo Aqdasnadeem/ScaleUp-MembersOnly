@@ -10,6 +10,7 @@ SYNONYMS = {
  "unit_price": "unit price|unitprice|price|rate|price per unit|selling price|lineitem price|mrp",
  "total": "total|line total|amount|revenue|sales|total amount",
  "customer": "customer|customer id|customerid|cust id|client|client id|buyer",
+ "customer_key": "customer key|customer ref|buyer code|client code|client ref",
  "category": "category|expense category|type|head",
  "stock_quantity": "stock|current stock|stock quantity|qty on hand|on hand|quantity|qty|stock qty|in stock|units in stock",
  "amount": "amount|cost|expense|value|total|price|debit|withdrawal|paid out|amount paid",
@@ -23,7 +24,7 @@ FIELDS = {
  "sales": ["order_id", "date", "product_code", "product_name", "quantity", "unit_price", "total", "customer", "category", "cost_price"],
  "inventory": ["product_code", "product_name", "stock_quantity", "date", "cost_price"],
  "expenses": ["date", "category", "amount", "description"],
- "feedback": ["date", "review_text", "rating", "review_id", "product_name"],
+ "feedback": ["date", "review_text", "rating", "review_id", "product_name", "customer_key"],
 }
 # FR-UP-06: header of the downloadable CSV template per upload type. Every name is one the auto-suggest already knows,
 # so a user who keeps the template gets a full suggested mapping.
@@ -31,7 +32,7 @@ TEMPLATES = {
  "sales": ["order_id", "date", "product_id", "product_name", "quantity", "unit_price", "total_amount", "customer_id", "category", "cost_price"],
  "inventory": ["product_id", "product_name", "stock_quantity", "snapshot_date", "cost_price"],
  "expenses": ["date", "category", "amount", "description"],
- "feedback": ["date", "review_text", "rating", "review_id", "product_name"],
+ "feedback": ["date", "review_text", "rating", "review_id", "product_name", "customer_key"],
 }
 REQUIRED = {"sales": ["order_id", "date", "quantity"], "inventory": ["stock_quantity"],
             "expenses": ["date", "category", "amount"], "feedback": ["date", "review_text"]}

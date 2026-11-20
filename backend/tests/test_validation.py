@@ -2,6 +2,7 @@
 import json
 import os
 import pytest
+from decimal import Decimal
 from app import cleaning as C
 from app.mapping import check_mapping, suggest_mapping
 from app.schemas import validate_rows, SalesRow
@@ -53,6 +54,16 @@ def test_expense_and_feedback_rules():
     assert e.good[0][1].category == "rent" and e.good[0][1].amount == 1200 and e.issues[0].reason.startswith("negative amount")
     f = run("feedback", "Date,Review,Rating\n03/10/2026,Great,5\n03/10/2026,Bad,9\n03/10/2026,  ,3\n")
     assert [i.reason for i in f.issues] == ["must be 1 to 5", "empty"]
+
+def test_expense_amount_must_be_positive():
+    r = run("expenses", "Date,Category,Amount\n03/10/2026,Rent,0\n03/10/2026,Tea,-5\n03/10/2026,Tiny,0.001\n03/10/2026,Utilities,0.01\n03/10/2026,Other,1\n")
+    assert [row.amount for _, row in r.good] == [Decimal("0.01"), Decimal("1.00")]
+    assert [(issue.row, issue.column, issue.reason) for issue in r.issues] == [
+        (2, "Amount", "must be greater than zero"),
+        (3, "Amount", "negative amount (refunds not supported yet)"),
+        (4, "Amount", "must be greater than zero"),
+    ]
+
 def test_name_is_key_only_when_no_code_column():
     r = run("sales", "Order,Date,Product,Qty,Price\nA1,03/10/2026, Blue Pen ,1,5\nA2,03/10/2026,,1,5\n")
     assert r.good[0][1].product_key == "blue pen" and r.issues[0].column == "Product"

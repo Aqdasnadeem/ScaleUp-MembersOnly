@@ -15,11 +15,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 from fastapi.responses import JSONResponse, Response
 from . import cleaning as C, config
 from .auth import current_business_id
-<<<<<<< HEAD
 from .db import get_conn
-=======
-from .db import connect, get_conn
->>>>>>> main
 from .mapping import FIELDS, REQUIRED, TEMPLATES, check_mapping, suggest_mapping
 
 router = APIRouter(prefix="/uploads", tags=["uploads"])
@@ -46,15 +42,9 @@ def _head(raw: bytes):
 
 def _saved_mapping(conn, biz, kind):
     cur = conn.cursor()
-<<<<<<< HEAD
     cur.execute("select mapping from column_mappings where business_id=%s and upload_type=%s", (biz, kind))
     row = cur.fetchone()
     return row[0] if row else None
-=======
-    cur.execute("select source_column, target_column from column_mappings where business_id=%s and upload_type=%s", (biz, kind))
-    rows = cur.fetchall()
-    return {target: source for source, target in rows} if rows else None
->>>>>>> main
 
 @router.post("/preview")
 async def preview(file: UploadFile = File(...), upload_type: str = Form(...), biz: uuid.UUID = Depends(current_business_id), conn=Depends(get_conn)):
@@ -103,17 +93,11 @@ async def create_upload(file: UploadFile = File(...), upload_type: str = Form(..
     file_key = "%s.csv" % job                                            # where the original is kept (OI-8: local disk now, object storage later)
     cur.execute("""insert into ingestion_jobs(job_id,business_id,upload_type,file_name,file_hash,snapshot_date,status,file_key)
                    values(%s,%s,%s,%s,%s,%s,'pending',%s)""", (str(job), str(biz), upload_type, (file.filename or "upload.csv")[:255], file_hash, snapshot_date, file_key))
-<<<<<<< HEAD
     cur.execute("""insert into column_mappings(business_id,upload_type,mapping)
                    values(%s,%s,%s)
                    on conflict (business_id,upload_type)
                    do update set mapping=excluded.mapping, updated_at=now()""",
                 (str(biz), upload_type, json.dumps(chosen)))
-=======
-    cur.execute("delete from column_mappings where business_id=%s and upload_type=%s", (str(biz), upload_type))
-    for field, col in chosen.items():
-        cur.execute("insert into column_mappings(business_id,upload_type,source_column,target_column) values(%s,%s,%s,%s)", (str(biz), upload_type, col, field))
->>>>>>> main
     os.makedirs(config.UPLOAD_DIR, exist_ok=True)
     with open(os.path.join(config.UPLOAD_DIR, file_key), "wb") as f:       # original file kept (EI-07)
         f.write(raw)
@@ -155,10 +139,7 @@ def get_upload(job_id: uuid.UUID, biz: uuid.UUID = Depends(current_business_id),
     keys = ["job_id", "upload_type", "file_name", "status", "total_rows", "loaded_rows", "rejected_rows", "skipped_rows", "returned_rows", "message", "error_report", "created_at", "completed_at"]
     out = dict(zip(keys, r))
     out["job_id"] = str(out["job_id"])
-<<<<<<< HEAD
     out["error_report"] = out["error_report"] or []
-=======
->>>>>>> main
     out["created_at"] = out["created_at"].isoformat()
     out["completed_at"] = out["completed_at"].isoformat() if out["completed_at"] else None
     return out

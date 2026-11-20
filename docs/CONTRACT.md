@@ -1,9 +1,7 @@
-# Database contract (P2-07 proposal)
+# Database contract (current application schema)
 
-> **Draft — not team-approved.** `docs/CONTRACT.md` was absent from the P2-07
-> checkout. This proposal is based on the P2-06 schema and the P2-07/P2-12
-> ticket requirements. The project team/advisor and database reviewer must
-> approve these shapes before downstream upload/API work treats them as final.
+The current application uses `db/002_create_data_tables.up.sql`, followed by
+`db/003_create_indexes.up.sql` and `db/004_constraints.up.sql`.
 
 ## Conventions inherited from P2-06
 
@@ -16,35 +14,33 @@
 - P2-06 creates `customers`, `products`, and `ingestion_jobs` before this
   migration.
 
-## Proposed P2-07 entities
+## P2-07 entities
 
 ### `expenses`
 
-`expense_id`, `business_id`, `job_id`, `amount NUMERIC(12,2)`, `category`,
-nullable `description`, `expense_date`, and `created_at`. Amount must be
-positive; category cannot be blank. Each row belongs to an expense ingestion job
-for the same business.
+`expense_id`, `business_id`, `job_id`, `expense_date`, `category`,
+`amount NUMERIC(14,2)`, nullable `description`, `row_hash`, and `created_at`.
+Amount must be positive and category cannot be blank. Each row belongs to an
+ingestion job for the same business.
 
 ### `feedback`
 
 `feedback_id`, `business_id`, `job_id`, nullable `customer_id`, nullable
-`product_id`, `rating SMALLINT`, nullable `comments`, `feedback_date`, and
-`created_at`. Rating is 1–5. Customer and product references, when supplied,
-must belong to the same business. Nullable references allow feedback without a
-known customer or a product-specific review.
+`product_id`, `feedback_date`, `review_text`, nullable `rating`, nullable
+`review_id`, `row_hash`, and `created_at`. Rating, when supplied, is 1–5.
+Customer, product, and job references must belong to the same business.
 
 ### `column_mappings`
 
-`mapping_id`, `business_id`, `upload_type`, `source_column`, `target_column`,
-and `created_at`. A source header has at most one mapping per business and
-upload type. Mapping targets are stored as names; the upload implementation
-must validate them against its allowed target fields before using them.
+`mapping_id`, `business_id`, `upload_type`, JSONB `mapping`, and `updated_at`.
+There is one saved mapping per business and upload type. The mapping JSON uses
+application fields as keys and source CSV headers as values.
 
 ### `rejected_rows`
 
-`rejected_row_id`, `business_id`, `job_id`, one-based `row_number`, JSONB
-`row_data` containing the source row object, `column_name`, `reason`, and
-`created_at`. This implements the P2-12 error shape `{row, column, reason}`
+`rejected_id`, `business_id`, `job_id`, one-based `row_number`, JSONB
+`row_data` containing the source row object, nullable `column_name`, `reason`,
+and `created_at`. This implements the P2-12 error shape `{row, column, reason}`
 while retaining the source values. Job and business must match.
 
 ## Tenant access and integrity
@@ -54,12 +50,5 @@ queries must use that verified value in a `business_id` predicate, not accept a
 business identifier from the request body or URL. Composite foreign keys in
 this migration prevent records from linking to another business's job,
 customer, or product. They do **not** restrict `SELECT` access on their own;
-application query scoping remains required. This proposal does not add
-row-level security or a new authorization mechanism.
-
-## Approval required
-
-The table/column choices above are proposals because the expected contract and
-ERD were not present in the checkout. Obtain approval from the project
-team/advisor and the P2-07 database reviewer (suggested reviewer: Alishba in
-issue #3) before considering the contract settled.
+application query scoping remains required. The schema does not add row-level security or a
+new authorization mechanism.

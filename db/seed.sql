@@ -63,18 +63,22 @@ VALUES
      'KCR-MUG-02', 'Ceramic Coffee Mug', 'Merchandise', 600.00)
 ON CONFLICT (business_id, product_key) DO NOTHING;
 
-INSERT INTO expenses (business_id, job_id, amount, category, description, expense_date)
-SELECT v.business_id, v.job_id, v.amount, v.category, v.description, v.expense_date
+INSERT INTO expenses (business_id, job_id, amount, category, description, expense_date, row_hash)
+SELECT v.business_id, v.job_id, v.amount, v.category, v.description, v.expense_date, v.row_hash
 FROM (VALUES
     ('00000000-0000-4000-8000-000000000001'::UUID, '20000000-0000-4000-8000-000000000002'::UUID,
-     18500.00::NUMERIC, 'Rent', 'October studio rent', DATE '2026-10-01'),
+     18500.00::NUMERIC, 'Rent', 'October studio rent', DATE '2026-10-01',
+     '70c0a5e595ccd125cfca46d57adff6a8ff3d78638b8cc319249163e25a8819c9'::CHAR(64)),
     ('00000000-0000-4000-8000-000000000001'::UUID, '20000000-0000-4000-8000-000000000002'::UUID,
-     4200.00::NUMERIC, 'Packaging', 'Recycled gift boxes and tissue', DATE '2026-10-12'),
+     4200.00::NUMERIC, 'Packaging', 'Recycled gift boxes and tissue', DATE '2026-10-12',
+     'af105314a7c877a165b186ea84bef0a0ee905b2f4dd657fc9690f174a9f7df3e'::CHAR(64)),
     ('00000000-0000-4000-8000-000000000002'::UUID, '20000000-0000-4000-8000-000000000005'::UUID,
-     32000.00::NUMERIC, 'Rent', 'Roastery and cafe rent', DATE '2026-10-01'),
+     32000.00::NUMERIC, 'Rent', 'Roastery and cafe rent', DATE '2026-10-01',
+     '4f04343091ebc85cfbfc9e5a08a6ef417faef5d57679a035aeabdb1bfb751545'::CHAR(64)),
     ('00000000-0000-4000-8000-000000000002'::UUID, '20000000-0000-4000-8000-000000000005'::UUID,
-     7600.00::NUMERIC, 'Utilities', 'Electricity and water bill', DATE '2026-10-18')
-) AS v (business_id, job_id, amount, category, description, expense_date)
+     7600.00::NUMERIC, 'Utilities', 'Electricity and water bill', DATE '2026-10-18',
+     '1374aae8d87d2a2d61c0ddd7f922c35e913bd02c9a25f78a6019b8b63fd5d7d5'::CHAR(64))
+) AS v (business_id, job_id, amount, category, description, expense_date, row_hash)
 WHERE NOT EXISTS (
     SELECT 1
     FROM expenses e
@@ -86,18 +90,22 @@ WHERE NOT EXISTS (
       AND e.expense_date = v.expense_date
 );
 
-INSERT INTO feedback (business_id, job_id, customer_id, product_id, rating, comments, feedback_date)
-SELECT v.business_id, v.job_id, c.customer_id, p.product_id, v.rating, v.comments, v.feedback_date
+INSERT INTO feedback (business_id, job_id, customer_id, product_id, rating, review_text, feedback_date, row_hash)
+SELECT v.business_id, v.job_id, c.customer_id, p.product_id, v.rating, v.comments, v.feedback_date, v.row_hash
 FROM (VALUES
     ('00000000-0000-4000-8000-000000000001'::UUID, '20000000-0000-4000-8000-000000000003'::UUID,
-     'CEDAR-CUST-001', 'CEDAR-SCARF-01', 5::SMALLINT, 'Soft fabric and careful stitching.', DATE '2026-10-20'),
+     'CEDAR-CUST-001', 'CEDAR-SCARF-01', 5::SMALLINT, 'Soft fabric and careful stitching.', DATE '2026-10-20',
+     '2b5ac02eb0efaa1c991faa6b780d45886699ee9004ba4ac44764f0ef8f49c635'::CHAR(64)),
     ('00000000-0000-4000-8000-000000000001'::UUID, '20000000-0000-4000-8000-000000000003'::UUID,
-     'CEDAR-CUST-002', 'CEDAR-TOTE-02', 4::SMALLINT, 'Useful size; delivery was prompt.', DATE '2026-10-25'),
+     'CEDAR-CUST-002', 'CEDAR-TOTE-02', 4::SMALLINT, 'Useful size; delivery was prompt.', DATE '2026-10-25',
+     'b6ec0dd7cfdbfcc0c5d0137fd9e746718f7ef634ba543dc4b67914fefa5a93ac'::CHAR(64)),
     ('00000000-0000-4000-8000-000000000002'::UUID, '20000000-0000-4000-8000-000000000006'::UUID,
-     'KCR-CUST-001', 'KCR-BEAN-01', 5::SMALLINT, 'Fresh roast with a balanced flavour.', DATE '2026-10-22'),
+     'KCR-CUST-001', 'KCR-BEAN-01', 5::SMALLINT, 'Fresh roast with a balanced flavour.', DATE '2026-10-22',
+     '26fecf10feb32c61d6f791affa2e6c02d8d00a0d2ed766be4af119876877145b'::CHAR(64)),
     ('00000000-0000-4000-8000-000000000002'::UUID, '20000000-0000-4000-8000-000000000006'::UUID,
-     'KCR-CUST-002', 'KCR-MUG-02', 4::SMALLINT, 'Good quality mug and secure packaging.', DATE '2026-10-26')
-) AS v (business_id, job_id, customer_key, product_key, rating, comments, feedback_date)
+     'KCR-CUST-002', 'KCR-MUG-02', 4::SMALLINT, 'Good quality mug and secure packaging.', DATE '2026-10-26',
+     '59e3da8fcd4de2d6f4b690c2436e0fbcdb9bb335e0c97c06201af3ec08957e87'::CHAR(64))
+) AS v (business_id, job_id, customer_key, product_key, rating, comments, feedback_date, row_hash)
 JOIN customers c
   ON c.business_id = v.business_id AND c.customer_key = v.customer_key
 JOIN products p
@@ -110,29 +118,20 @@ WHERE NOT EXISTS (
       AND f.customer_id = c.customer_id
       AND f.product_id = p.product_id
       AND f.rating = v.rating
-      AND f.comments = v.comments
-      AND f.feedback_date = v.feedback_date
+      AND f.row_hash = v.row_hash
 );
 
-INSERT INTO column_mappings (business_id, upload_type, source_column, target_column)
+INSERT INTO column_mappings (business_id, upload_type, mapping)
 VALUES
-    ('00000000-0000-4000-8000-000000000001', 'expenses', 'Date', 'expense_date'),
-    ('00000000-0000-4000-8000-000000000001', 'expenses', 'Expense Type', 'category'),
-    ('00000000-0000-4000-8000-000000000001', 'expenses', 'Amount (PKR)', 'amount'),
-    ('00000000-0000-4000-8000-000000000001', 'expenses', 'Details', 'description'),
-    ('00000000-0000-4000-8000-000000000001', 'feedback', 'Customer Ref', 'customer_key'),
-    ('00000000-0000-4000-8000-000000000001', 'feedback', 'SKU', 'product_key'),
-    ('00000000-0000-4000-8000-000000000001', 'feedback', 'Stars', 'rating'),
-    ('00000000-0000-4000-8000-000000000001', 'feedback', 'Review', 'comments'),
-    ('00000000-0000-4000-8000-000000000002', 'expenses', 'Transaction Date', 'expense_date'),
-    ('00000000-0000-4000-8000-000000000002', 'expenses', 'Category', 'category'),
-    ('00000000-0000-4000-8000-000000000002', 'expenses', 'Cost (PKR)', 'amount'),
-    ('00000000-0000-4000-8000-000000000002', 'expenses', 'Memo', 'description'),
-    ('00000000-0000-4000-8000-000000000002', 'feedback', 'Buyer Code', 'customer_key'),
-    ('00000000-0000-4000-8000-000000000002', 'feedback', 'Product Code', 'product_key'),
-    ('00000000-0000-4000-8000-000000000002', 'feedback', 'Rating', 'rating'),
-    ('00000000-0000-4000-8000-000000000002', 'feedback', 'Comments', 'comments')
-ON CONFLICT (business_id, upload_type, source_column) DO NOTHING;
+    ('00000000-0000-4000-8000-000000000001', 'expenses',
+     '{"date":"Date","category":"Expense Type","amount":"Amount (PKR)","description":"Details"}'::JSONB),
+    ('00000000-0000-4000-8000-000000000001', 'feedback',
+     '{"customer_key":"Customer Ref","product_name":"SKU","rating":"Stars","review_text":"Review"}'::JSONB),
+    ('00000000-0000-4000-8000-000000000002', 'expenses',
+     '{"date":"Transaction Date","category":"Category","amount":"Cost (PKR)","description":"Memo"}'::JSONB),
+    ('00000000-0000-4000-8000-000000000002', 'feedback',
+     '{"customer_key":"Buyer Code","product_name":"Product Code","rating":"Rating","review_text":"Comments"}'::JSONB)
+ON CONFLICT (business_id, upload_type) DO NOTHING;
 
 INSERT INTO rejected_rows (business_id, job_id, row_number, row_data, column_name, reason)
 VALUES

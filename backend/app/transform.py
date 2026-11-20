@@ -44,5 +44,6 @@ def transform(kind, good):
         for rn, g in good:
             k = ("id:" + g.review_id) if g.review_id else ("dt:%s|%s" % (g.date.isoformat(), g.review_text))
             rows.append(dict(d=g.date, txt=g.review_text, rt=g.rating, rid=g.review_id, pn=g.product_name,
+                             ckey=g.customer_key,
                              hash=hashlib.sha256(k.encode()).hexdigest()))
     return rows, issues, merged
