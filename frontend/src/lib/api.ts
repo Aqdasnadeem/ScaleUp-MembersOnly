@@ -1,3 +1,10 @@
+import {
+  parseFeedbackSummary,
+  parseFeedbackTopicItems,
+  type FeedbackSummary,
+  type FeedbackTopicItems,
+} from "./feedback";
+
 const API = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
 const TOKEN_KEY = "scaleup_token";
 
@@ -278,6 +285,27 @@ export function getSalesAnalytics(options: {
     interval: options.interval,
   });
   return requestJson<SalesAnalyticsResponse>(`/analytics/sales?${query.toString()}`);
+}
+
+export async function getFeedbackSummary(): Promise<FeedbackSummary> {
+  const response = await request("/analytics/feedback/summary");
+  return parseFeedbackSummary(await response.json());
+}
+
+export async function getFeedbackByTopic(
+  topic: string,
+  options: { limit?: number; offset?: number } = {},
+): Promise<FeedbackTopicItems> {
+  const query = new URLSearchParams({
+    limit: String(options.limit ?? 100),
+    offset: String(options.offset ?? 0),
+  });
+  const response = await request(
+    `/analytics/feedback/topics/${encodeURIComponent(topic)}?${query.toString()}`,
+  );
+  const result = parseFeedbackTopicItems(await response.json());
+  if (result.topic !== topic) throw new Error("The server returned feedback for a different topic.");
+  return result;
 }
 
 export function getUpload(jobId: string | number): Promise<UploadJobDetail> {
