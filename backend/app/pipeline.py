@@ -139,10 +139,6 @@ def process_job(conn, job_id, replace_job=None):
         skipped = len(rows) - loaded
         notes = list(warn)
         if returned:
-            # Return shares (team decision, sir: the row % and the value % must match the slide).
-            # share_by_rows = returned lines / all data lines (returns included).
-            # share_by_value uses gross value of all lines (returns included) as the denominator.
-            # Gross value here = line totals of the valid sales lines + the value of the returns. Bad rows have no reliable total, so they are not in it.
             gross = sum((m.total or Decimal("0")) for _, m in res.good if kind == "sales") + res.returned_value
             rows_pct = (Decimal(returned) * 100 / total).quantize(Decimal("0.01")) if total else Decimal("0.00")
             value_pct = (res.returned_value * 100 / gross).quantize(Decimal("0.01")) if gross else Decimal("0.00")

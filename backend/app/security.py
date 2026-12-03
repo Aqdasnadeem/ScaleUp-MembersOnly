@@ -1,28 +1,49 @@
-"""FR-AUTH-04: passwords are stored only as salted hashes. scrypt from the Python standard library (no extra package).
-Format kept in users.password_hash:  scrypt$N$r$p$<salt b64>$<hash b64>   (the parameters travel with the hash, so they can be raised later)."""
-import base64
 import hashlib
-import hmac
+import base64
 import os
+import jwt
+from fastapi import Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
+from .config import JWT_SECRET
 
-N, R, P = 2 ** 14, 8, 1
+N = 16384
+R = 8
+P = 1
 
-def _b64(b: bytes) -> str: return base64.b64encode(b).decode("ascii")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
 
 def hash_password(password: str) -> str:
     salt = os.urandom(16)
-    h = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=N, r=R, p=P, dklen=32)
-    return "scrypt$%d$%d$%d$%s$%s" % (N, R, P, _b64(salt), _b64(h))
+    if hasattr(hashlib, 'scrypt'):
+        h = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=N, r=R, p=P, dklen=32)
+    else:
+        h = hashlib.pbkdf2_hmac('sha256', password.encode("utf-8"), salt, 100000, dklen=32)
+    return base64.b64encode(salt + h).decode("utf-8")
 
-def verify_password(password: str, stored: str) -> bool:
+def verify_password(password: str, stored_hash: str) -> bool:
     try:
-        scheme, n, r, p, salt, h = stored.split("$")
-        if scheme != "scrypt": return False
-        got = hashlib.scrypt(password.encode("utf-8"), salt=base64.b64decode(salt), n=int(n), r=int(r), p=int(p), dklen=32)
-        return hmac.compare_digest(got, base64.b64decode(h))
-    except (ValueError, TypeError):
-        return False                                   # e.g. the seed placeholder '!placeholder-cannot-log-in'
+        decoded = base64.b64decode(stored_hash.encode("utf-8"))
+        salt = decoded[:16]
+        stored_key = decoded[16:]
+        if hasattr(hashlib, 'scrypt'):
+            h = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=N, r=R, p=P, dklen=32)
+        else:
+            h = hashlib.pbkdf2_hmac('sha256', password.encode("utf-8"), salt, 100000, dklen=32)
+        return h == stored_key
+    except Exception:
+        return False
 
-if __name__ == "__main__":                              # py -m app.security  -> prints a hash for SEED_PASSWORD_HASH
-    import getpass
-    print(hash_password(getpass.getpass("password to hash: ")))
+def get_current_user(token: str = Depends(oauth2_scheme)):
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
+        business_id: str = payload.get("business_id")
+        if business_id is None:
+            raise credentials_exception
+        return {"business_id": business_id}
+    except jwt.PyJWTError:
+        raise credentials_exception

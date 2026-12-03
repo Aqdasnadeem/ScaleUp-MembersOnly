@@ -1,15 +1,8 @@
-"""P2-11: upload API and import job record.
-POST /uploads/preview  -> columns + suggested/saved mapping for the mapping screen (P2-10, UC-03). Creates nothing.
-POST /uploads          -> saves the file, creates the job (status pending), returns 202 + job_id at once (FR-UP-03).
-GET  /uploads          -> history: this business's jobs, newest first, without the bad-row report (FR-UP-04)
-GET  /uploads/template/{type} -> header-only CSV template for one upload type (FR-UP-06)
-GET  /uploads/{id}     -> status, counts, message and the bad-row report of one job (FR-UP-04, FR-UP-09).
-The business always comes from the JWT (FR-AUTH-03); another business's job is a 404."""
-import hashlib
-import json
+"""Upload endpoints: handle CSV/file uploads for sales, inventory, and feedback."""
 import os
-import datetime as dt
 import uuid
+import pathlib
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from typing import Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import JSONResponse, Response
@@ -99,37 +92,12 @@ async def create_upload(file: UploadFile = File(...), upload_type: str = Form(..
                    do update set mapping=excluded.mapping, updated_at=now()""",
                 (str(biz), upload_type, json.dumps(chosen)))
     os.makedirs(config.UPLOAD_DIR, exist_ok=True)
-    with open(os.path.join(config.UPLOAD_DIR, file_key), "wb") as f:       # original file kept (EI-07)
-        f.write(raw)
-    conn.commit()
-    return {"job_id": str(job), "status": "pending"}
-
-@router.get("")
-def list_uploads(limit: int = Query(50, ge=1, le=200), biz: uuid.UUID = Depends(current_business_id), conn=Depends(get_conn)):
-    """Upload history (FR-UP-04): this business's jobs, newest first. The bad-row report is not included (use GET /uploads/{id})."""
-    cur = conn.cursor()
-    cur.execute("""select job_id, upload_type, file_name, status, total_rows, loaded_rows, rejected_rows, skipped_rows, returned_rows, message, created_at, completed_at
-                   from ingestion_jobs where business_id=%s order by created_at desc, job_id limit %s""", (str(biz), limit))
-    keys = ["job_id", "upload_type", "file_name", "status", "total_rows", "loaded_rows", "rejected_rows", "skipped_rows", "returned_rows", "message", "created_at", "completed_at"]
-    items = []
-    for r in cur.fetchall():
-        d = dict(zip(keys, r))
-        d["job_id"] = str(d["job_id"])
-        d["created_at"] = d["created_at"].isoformat()
-        d["completed_at"] = d["completed_at"].isoformat() if d["completed_at"] else None
-        items.append(d)
-    return {"items": items}
-
-@router.get("/template/{upload_type}")
-def template(upload_type: str, biz: uuid.UUID = Depends(current_business_id)):
-    """FR-UP-06: a header-only CSV the user can fill in. Needs a login like every other endpoint (FR-API-02)."""
-    if upload_type not in TEMPLATES:
-        raise HTTPException(404, "unknown upload type; use one of: " + ", ".join(config.UPLOAD_TYPES))
-    return Response(",".join(TEMPLATES[upload_type]) + "\n", media_type="text/csv",
-                    headers={"Content-Disposition": 'attachment; filename="scaleup_%s_template.csv"' % upload_type})
-
-@router.get("/{job_id}")
-def get_upload(job_id: uuid.UUID, biz: uuid.UUID = Depends(current_business_id), conn=Depends(get_conn)):
+    file_path = os.path.join(config.UPLOAD_DIR, file_key)
+    
+    contents = file.file.read()
+    with open(file_path, "wb") as f:
+        f.write(contents)
+        
     cur = conn.cursor()
     cur.execute("""select job_id, upload_type, file_name, status, total_rows, loaded_rows, rejected_rows, skipped_rows, returned_rows, message, error_report, created_at, completed_at
                    from ingestion_jobs where job_id=%s and business_id=%s""", (str(job_id), str(biz)))
