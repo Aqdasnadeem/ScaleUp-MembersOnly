@@ -1,0 +1,221 @@
+// P2-20 ScaleUp FYP-1 UML class diagram.
+// Operations are derived from P2-19 SRS use cases UC-01 through UC-11.
+// Entity attributes follow the P2-19 ERD and active PostgreSQL migrations.
+// Solid classes/links are current schema or code models; dashed items are planned work.
+// Services are design responsibilities mapped to route/module functions, not claims
+// that Python classes with these exact names have been implemented.
+digraph ScaleUpClassDiagram {
+  graph [
+    label="ScaleUp | P2-20 UML Class Diagram (FYP-1)",
+    labelloc=t,
+    fontsize=24,
+    fontname="Helvetica",
+    bgcolor="white",
+    rankdir=TB,
+    splines=ortho,
+    nodesep=0.35,
+    ranksep=0.65,
+    pad=0.25,
+    compound=true
+  ];
+  node [shape=plain, fontname="Helvetica", fontsize=10];
+  edge [fontname="Helvetica", fontsize=9, color="#334155", arrowsize=0.7];
+
+  subgraph cluster_domain {
+    label="Persisted domain classes (P2-19 ERD / migrations)";
+    color="#94a3b8"; style="rounded"; fontname="Helvetica"; fontsize=13;
+    Business [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#1e3a5f">
+        <TR><TD BGCOLOR="#1e3a5f"><FONT COLOR="white"><B>Business</B></FONT><BR/><FONT COLOR="white" POINT-SIZE="9">«entity»</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">business_id: UUID {PK}<BR/>business_name: VARCHAR(255)<BR/>currency: CHAR(3)<BR/>date_format: VARCHAR(10)<BR/>low_stock_threshold: INTEGER</TD></TR>
+      </TABLE>>];
+    User [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#1e3a5f">
+        <TR><TD BGCOLOR="#1e3a5f"><FONT COLOR="white"><B>User</B></FONT><BR/><FONT COLOR="white" POINT-SIZE="9">«entity» · one Business User role</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">user_id: UUID {PK}<BR/>business_id: UUID {FK}<BR/>email: VARCHAR(255) {UQ}<BR/>password_hash: VARCHAR(255)<BR/>created_at: TIMESTAMPTZ</TD></TR>
+      </TABLE>>];
+    ColumnMapping [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#1e3a5f">
+        <TR><TD BGCOLOR="#1e3a5f"><FONT COLOR="white"><B>ColumnMapping</B></FONT><BR/><FONT COLOR="white" POINT-SIZE="9">«entity»</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">mapping_id: BIGINT {PK}<BR/>business_id: UUID {FK}<BR/>upload_type: VARCHAR(20)<BR/>mapping: JSONB<BR/>updated_at: TIMESTAMPTZ</TD></TR>
+      </TABLE>>];
+    UploadJob [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#1e3a5f">
+        <TR><TD BGCOLOR="#1e3a5f"><FONT COLOR="white"><B>UploadJob</B></FONT><BR/><FONT COLOR="white" POINT-SIZE="9">«entity» · table: ingestion_jobs</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">job_id: UUID {PK}<BR/>business_id: UUID {FK}<BR/>upload_type: VARCHAR(20)<BR/>file_hash: CHAR(64)<BR/>status: VARCHAR(30)<BR/>row_counts: INTEGERs<BR/>file_key: VARCHAR(255)?<BR/>message / error_report: TEXT / JSONB</TD></TR>
+        <TR><TD ALIGN="LEFT"><FONT COLOR="#334155">setProcessing() [UC-04]<BR/>complete(result) [UC-04]</FONT></TD></TR>
+      </TABLE>>];
+    Product [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#1e3a5f">
+        <TR><TD BGCOLOR="#1e3a5f"><FONT COLOR="white"><B>Product</B></FONT><BR/><FONT COLOR="white" POINT-SIZE="9">«entity»</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">product_id: BIGINT {PK}<BR/>business_id / job_id: UUID {FK}<BR/>product_key: VARCHAR(255)<BR/>product_name: VARCHAR(255)?<BR/>category: VARCHAR(100)?<BR/>cost_price: NUMERIC(12,2)?</TD></TR>
+      </TABLE>>];
+    Customer [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#1e3a5f">
+        <TR><TD BGCOLOR="#1e3a5f"><FONT COLOR="white"><B>Customer</B></FONT><BR/><FONT COLOR="white" POINT-SIZE="9">«entity» · imported key only</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">customer_id: BIGINT {PK}<BR/>business_id / job_id: UUID {FK}<BR/>customer_key: VARCHAR(255)</TD></TR>
+      </TABLE>>];
+    Sale [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#1e3a5f">
+        <TR><TD BGCOLOR="#1e3a5f"><FONT COLOR="white"><B>Sale</B></FONT><BR/><FONT COLOR="white" POINT-SIZE="9">«entity» · one order line</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">sale_id: BIGINT {PK}<BR/>business_id / job_id: UUID {FK}<BR/>product_id: BIGINT {FK}<BR/>customer_id: BIGINT? {FK}<BR/>order_id: VARCHAR(100)<BR/>sale_date: DATE<BR/>quantity: INTEGER<BR/>unit_price / total_amount: NUMERIC</TD></TR>
+      </TABLE>>];
+    Inventory [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#1e3a5f">
+        <TR><TD BGCOLOR="#1e3a5f"><FONT COLOR="white"><B>Inventory</B></FONT><BR/><FONT COLOR="white" POINT-SIZE="9">«entity» · stock snapshot</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">inventory_id: BIGINT {PK}<BR/>business_id / job_id: UUID {FK}<BR/>product_id: BIGINT {FK}<BR/>snapshot_date: DATE<BR/>stock_quantity: INTEGER</TD></TR>
+      </TABLE>>];
+    Expense [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#1e3a5f">
+        <TR><TD BGCOLOR="#1e3a5f"><FONT COLOR="white"><B>Expense</B></FONT><BR/><FONT COLOR="white" POINT-SIZE="9">«entity»</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">expense_id: BIGINT {PK}<BR/>business_id / job_id: UUID {FK}<BR/>expense_date: DATE<BR/>category: VARCHAR(100)<BR/>amount: NUMERIC(14,2)<BR/>description: TEXT?</TD></TR>
+      </TABLE>>];
+    Feedback [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#1e3a5f">
+        <TR><TD BGCOLOR="#1e3a5f"><FONT COLOR="white"><B>Feedback</B></FONT><BR/><FONT COLOR="white" POINT-SIZE="9">«entity»</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">feedback_id: BIGINT {PK}<BR/>business_id / job_id: UUID {FK}<BR/>product_id: BIGINT? {FK}<BR/>feedback_date: DATE<BR/>review_text: TEXT<BR/>rating: SMALLINT?<BR/>review_id: VARCHAR(100)?</TD></TR>
+        <TR><TD ALIGN="LEFT"><FONT COLOR="#64748b">sentiment / topics / embedding: planned M5</FONT></TD></TR>
+      </TABLE>>];
+    RejectedRow [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#1e3a5f">
+        <TR><TD BGCOLOR="#1e3a5f"><FONT COLOR="white"><B>RejectedRow</B></FONT><BR/><FONT COLOR="white" POINT-SIZE="9">«entity»</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">rejected_id: BIGINT {PK}<BR/>business_id / job_id: UUID {FK}<BR/>row_number: INTEGER<BR/>column_name: VARCHAR(255)?<BR/>reason: TEXT</TD></TR>
+      </TABLE>>];
+    {rank=same; Business; User; ColumnMapping; UploadJob}
+    {rank=same; Product; Customer; Sale; Inventory}
+    {rank=same; Expense; Feedback; RejectedRow}
+  }
+
+  subgraph cluster_application {
+    label="Use-case responsibilities (operations tagged with source use case)";
+    color="#0f766e"; style="rounded"; fontname="Helvetica"; fontsize=13;
+    AuthService [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#0f766e">
+        <TR><TD BGCOLOR="#0f766e"><FONT COLOR="white"><B>AuthService</B></FONT><BR/><FONT COLOR="white" POINT-SIZE="9">«service abstraction»</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">+ signUp(business, email, password): Token [UC-01]<BR/>+ logIn(email, password): Token [UC-01]</TD></TR>
+      </TABLE>>];
+    UploadService [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#0f766e">
+        <TR><TD BGCOLOR="#0f766e"><FONT COLOR="white"><B>UploadService</B></FONT><BR/><FONT COLOR="white" POINT-SIZE="9">«service abstraction»</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">+ preview(file, type): MappingPreview [UC-02,03]<BR/>+ upload(file, type, mapping): UploadJob [UC-02]<BR/>+ resolveDuplicate(choice): Result [UC-05]<BR/>+ getImportResult(job_id): Result [UC-06]</TD></TR>
+      </TABLE>>];
+    ImportPipeline [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#0f766e">
+        <TR><TD BGCOLOR="#0f766e"><FONT COLOR="white"><B>ImportPipeline</B></FONT><BR/><FONT COLOR="white" POINT-SIZE="9">«service abstraction»</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">+ processJob(job_id): Result [UC-04]<BR/>+ validateRows(kind, rows): ValidationResult [UC-04]<BR/>+ cleanAndTransform(rows): Rows [UC-04]<BR/>+ bulkLoad(rows): Counts [UC-04]</TD></TR>
+      </TABLE>>];
+    AnalyticsService [style=dashed, label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#64748b">
+        <TR><TD BGCOLOR="#64748b"><FONT COLOR="white"><B>AnalyticsService</B></FONT><BR/><FONT COLOR="white" POINT-SIZE="9">«planned · M4»</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">+ salesDashboard(period) [UC-07]<BR/>+ inventoryDashboard() [UC-07]<BR/>+ expenseDashboard(period) [UC-07]</TD></TR>
+      </TABLE>>];
+    AnomalyService [style=dashed, label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#64748b">
+        <TR><TD BGCOLOR="#64748b"><FONT COLOR="white"><B>AnomalyService</B></FONT><BR/><FONT COLOR="white" POINT-SIZE="9">«planned · M4»</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">+ detectScheduled() [UC-08]<BR/>+ listByType(type) [UC-09]<BR/>+ getEvidence(anomaly_id) [UC-09]</TD></TR>
+      </TABLE>>];
+    Anomaly [style=dashed, label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#64748b">
+        <TR><TD BGCOLOR="#64748b"><FONT COLOR="white"><B>Anomaly</B></FONT><BR/><FONT COLOR="white" POINT-SIZE="9">«planned · not in current schema»</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">type: VARCHAR<BR/>date / metric / size: from UC-09<BR/>evidence: source records</TD></TR>
+      </TABLE>>];
+    FeedbackAnalysisService [style=dashed, label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#64748b">
+        <TR><TD BGCOLOR="#64748b"><FONT COLOR="white"><B>FeedbackAnalysisService</B></FONT><BR/><FONT COLOR="white" POINT-SIZE="9">«planned · M5»</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">+ analyzeFeedback() [UC-10]<BR/>+ searchByMeaning(query) [UC-11]</TD></TR>
+      </TABLE>>];
+  }
+
+  subgraph cluster_validation {
+    label="Typed CSV validation models (backend/app/schemas.py)";
+    color="#7c3aed"; style="rounded"; fontname="Helvetica"; fontsize=13;
+    RowBase [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#7c3aed">
+        <TR><TD BGCOLOR="#7c3aed"><FONT COLOR="white"><B>_Row</B></FONT><BR/><FONT COLOR="white" POINT-SIZE="9">«base Pydantic model»</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">model_config: ConfigDict</TD></TR>
+      </TABLE>>];
+    SalesRow [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#7c3aed">
+        <TR><TD BGCOLOR="#ede9fe"><B>SalesRow</B></TD></TR>
+        <TR><TD ALIGN="LEFT">order_id: str<BR/>product_code/name: str?<BR/>date: date · quantity: int<BR/>unit_price/total: Decimal?</TD></TR>
+      </TABLE>>];
+    InventoryRow [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#7c3aed">
+        <TR><TD BGCOLOR="#ede9fe"><B>InventoryRow</B></TD></TR>
+        <TR><TD ALIGN="LEFT">product_code/name: str?<BR/>stock_quantity: int<BR/>date: date? · cost_price: Decimal?</TD></TR>
+      </TABLE>>];
+    ExpenseRow [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#7c3aed">
+        <TR><TD BGCOLOR="#ede9fe"><B>ExpenseRow</B></TD></TR>
+        <TR><TD ALIGN="LEFT">date: date · category: str<BR/>amount: Decimal<BR/>description: str?</TD></TR>
+      </TABLE>>];
+    FeedbackRow [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#7c3aed">
+        <TR><TD BGCOLOR="#ede9fe"><B>FeedbackRow</B></TD></TR>
+        <TR><TD ALIGN="LEFT">date: date · review_text: str<BR/>rating: int? · review_id: str?<BR/>product_name: str?</TD></TR>
+      </TABLE>>];
+    RowIssue [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#7c3aed">
+        <TR><TD BGCOLOR="#7c3aed"><FONT COLOR="white"><B>RowIssue</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">row: int · column: str<BR/>reason: str</TD></TR>
+      </TABLE>>];
+    ValidationResult [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#7c3aed">
+        <TR><TD BGCOLOR="#7c3aed"><FONT COLOR="white"><B>ValidationResult</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">total_rows: int<BR/>good: list[_Row]<BR/>issues: list[RowIssue]<BR/>returned: int · returned_value: Decimal</TD></TR>
+      </TABLE>>];
+    {rank=same; SalesRow; InventoryRow; ExpenseRow; FeedbackRow}
+  }
+
+  // Database-backed ownership and foreign-key associations.
+  Business -> User [dir=both, arrowtail=none, arrowhead=none, taillabel="1", headlabel="0..*", label="owns"];
+  Business -> UploadJob [dir=both, arrowtail=none, arrowhead=none, taillabel="1", headlabel="0..*", label="owns"];
+  Business -> ColumnMapping [dir=both, arrowtail=none, arrowhead=none, taillabel="1", headlabel="0..4", label="saved per upload type"];
+  Business -> Product [dir=both, arrowtail=none, arrowhead=none, taillabel="1", headlabel="0..*", label="scopes"];
+  Business -> Customer [dir=both, arrowtail=none, arrowhead=none, taillabel="1", headlabel="0..*", label="scopes"];
+  Business -> Sale [dir=both, arrowtail=none, arrowhead=none, taillabel="1", headlabel="0..*", label="scopes"];
+  Business -> Inventory [dir=both, arrowtail=none, arrowhead=none, taillabel="1", headlabel="0..*", label="scopes"];
+  Business -> Expense [dir=both, arrowtail=none, arrowhead=none, taillabel="1", headlabel="0..*", label="scopes"];
+  Business -> Feedback [dir=both, arrowtail=none, arrowhead=none, taillabel="1", headlabel="0..*", label="scopes"];
+  Business -> RejectedRow [dir=both, arrowtail=none, arrowhead=none, taillabel="1", headlabel="0..*", label="scopes"];
+  UploadJob -> Product [dir=both, arrowtail=none, arrowhead=none, taillabel="1", headlabel="0..*", label="creates"];
+  UploadJob -> Customer [dir=both, arrowtail=none, arrowhead=none, taillabel="1", headlabel="0..*", label="creates"];
+  UploadJob -> Sale [dir=both, arrowtail=none, arrowhead=none, taillabel="1", headlabel="0..*", label="loads"];
+  UploadJob -> Inventory [dir=both, arrowtail=none, arrowhead=none, taillabel="1", headlabel="0..*", label="loads"];
+  UploadJob -> Expense [dir=both, arrowtail=none, arrowhead=none, taillabel="1", headlabel="0..*", label="loads"];
+  UploadJob -> Feedback [dir=both, arrowtail=none, arrowhead=none, taillabel="1", headlabel="0..*", label="loads"];
+  UploadJob -> RejectedRow [dir=both, arrowtail=none, arrowhead=none, taillabel="1", headlabel="0..*", label="reports"];
+  Product -> Sale [dir=both, arrowtail=none, arrowhead=none, taillabel="1", headlabel="0..*", label="sold as"];
+  Customer -> Sale [dir=both, arrowtail=none, arrowhead=none, taillabel="0..1", headlabel="0..*", label="placed"];
+  Product -> Inventory [dir=both, arrowtail=none, arrowhead=none, taillabel="1", headlabel="0..*", label="stock snapshots"];
+  Product -> Feedback [dir=both, arrowtail=none, arrowhead=none, taillabel="0..1", headlabel="0..*", label="about"];
+
+  // Use-case services depend on the domain; dashed services are planned milestones.
+  AuthService -> User [style=dashed, label="UC-01"];
+  AuthService -> Business [style=dashed, label="creates business"];
+  UploadService -> UploadJob [style=dashed, label="UC-02, UC-05, UC-06"];
+  UploadService -> ColumnMapping [style=dashed, label="UC-03"];
+  ImportPipeline -> UploadJob [style=dashed, label="UC-04"];
+  ImportPipeline -> ValidationResult [style=dashed, label="UC-04"];
+  ImportPipeline -> Product [style=dashed, label="UC-04"];
+  ImportPipeline -> Sale [style=dashed, label="UC-04"];
+  ImportPipeline -> Inventory [style=dashed, label="UC-04"];
+  ImportPipeline -> Expense [style=dashed, label="UC-04"];
+  ImportPipeline -> Feedback [style=dashed, label="UC-04"];
+  AnalyticsService -> Sale [style=dashed, label="UC-07"];
+  AnalyticsService -> Inventory [style=dashed, label="UC-07"];
+  AnalyticsService -> Expense [style=dashed, label="UC-07"];
+  AnomalyService -> Anomaly [style=dashed, label="UC-08, UC-09"];
+  FeedbackAnalysisService -> Feedback [style=dashed, label="UC-10, UC-11"];
+  ValidationResult -> RowIssue [dir=both, arrowtail=none, arrowhead=none, taillabel="1", headlabel="0..*"];
+  ValidationResult -> RowBase [dir=both, arrowtail=none, arrowhead=none, taillabel="1", headlabel="0..* good rows"];
+
+  // Genuine model inheritance: the four Pydantic row types extend _Row.
+  SalesRow -> RowBase [arrowhead=empty];
+  InventoryRow -> RowBase [arrowhead=empty];
+  ExpenseRow -> RowBase [arrowhead=empty];
+  FeedbackRow -> RowBase [arrowhead=empty];
+
+  Legend [shape=note, style=filled, fillcolor="#f8fafc", color="#94a3b8",
+    label="Legend\\nSolid navy class: persisted schema / implemented row model\\nDashed gray class/connector: planned service responsibility\\nOpen triangle: inheritance (_Row is the real Pydantic base)\\nMultiplicities follow foreign keys; ? means nullable."];
+}

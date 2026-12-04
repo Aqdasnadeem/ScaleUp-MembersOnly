@@ -1,0 +1,292 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2840" height="1900" viewBox="0 0 2840 1900" role="img" aria-labelledby="title desc">
+<title id="title">ScaleUp P2-20 UML Class Diagram</title>
+<desc id="desc">FYP-1 class diagram. Entity fields follow the database schema, operations map to P2-19 use cases UC-01 to UC-11, and actual Pydantic row inheritance is shown.</desc>
+<style>
+ text { font-family: "Segoe UI", Arial, sans-serif; fill: #243746; }
+ .title { font-size: 34px; font-weight: 700; fill: #1e3a5f; }
+ .subtitle { font-size: 17px; fill: #64748b; }
+ .section { font-size: 21px; font-weight: 700; fill: #1e3a5f; }
+ .class { font-size: 18px; font-weight: 700; fill: white; }
+ .stereo { font-size: 13px; fill: #e2e8f0; }
+ .field { font-size: 14px; fill: #243746; }
+ .op { font-size: 13px; fill: #0f766e; }
+ .tiny { font-size: 13px; fill: #64748b; }
+ .assoc { font-size: 14px; fill: #243746; }
+</style>
+<rect width="100%" height="100%" fill="white" />
+<g id="class-associations" fill="none" stroke="#64748b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M400 238 H430"><title>Business 1 to 0..* User</title></path><path d="M60 300 H20 V682 H780 V300 H800"><title>Business 1 to 0..* UploadJob</title></path><path d="M60 265 H10 V730 H1620 V395 H1430 V383"><title>Business 1 to 0..4 ColumnMapping</title></path><path d="M230 331 V440"><title>Business 1 to 0..* Product</title></path><path d="M400 300 H415 V420 H600 V440"><title>Business 1 to 0..* Customer</title></path><path d="M385 315 H415 V425 H1100 V440"><title>Business 1 to 0..* Sale</title></path><path d="M370 325 H415 V432 H1430 V440"><title>Business 1 to 0..* Inventory</title></path><path d="M60 280 H40 V833 H60"><title>Business 1 to 0..* Expense</title></path><path d="M400 280 H415 V725 H550 V740"><title>Business 1 to 0..* Feedback</title></path><path d="M60 245 H35 V705 H1015 V740"><title>Business 1 to 0..* RejectedRow</title></path><path d="M800 370 H785 V430 H350 V440"><title>UploadJob 1 to 0..* Product</title></path><path d="M850 406 V415 H600 V440"><title>UploadJob 1 to 0..* Customer</title></path><path d="M1100 406 V440"><title>UploadJob 1 to 0..* Sale</title></path><path d="M1200 406 V420 H1430 V440"><title>UploadJob 1 to 0..* Inventory</title></path><path d="M1230 380 H1245 V690 H350 V740"><title>UploadJob 1 to 0..* Expense</title></path><path d="M1230 370 H1250 V700 H650 V740"><title>UploadJob 1 to 0..* Feedback</title></path><path d="M1230 360 H1255 V710 H1100 V740"><title>UploadJob 1 to 0..* RejectedRow</title></path><path d="M400 620 H415 V682 H1015 V672"><title>Product 1 to 0..* Sale</title></path><path d="M770 520 H800"><title>Customer 0..1 to 0..* Sale</title></path><path d="M60 590 H35 V430 H1430 V440"><title>Product 1 to 0..* Inventory</title></path><path d="M350 649 V707 H600 V740"><title>Product 0..1 to 0..* Feedback</title></path><path d="M1430 903 V990"><title>ValidationResult 1 to 0..* RowIssue</title></path><path d="M1600 820 H1620 V1180 H2125 V200 H2220"><title>ValidationResult 1 to 0..* valid _Row</title></path><path d="M1640 410 H1615 V390 H1230" stroke="#0f766e" stroke-dasharray="7 6" stroke-width="2"><title>UploadService uses UploadJob (UC-02, UC-05, UC-06)</title></path><path d="M1640 430 H1615 V370 H1600" stroke="#0f766e" stroke-dasharray="7 6" stroke-width="2"><title>UploadService uses ColumnMapping (UC-03)</title></path><path d="M1640 755 H1625 V420 H1100 V406" stroke="#0f766e" stroke-dasharray="7 6" stroke-width="2"><title>ImportPipeline processes UploadJob (UC-04)</title></path><path d="M1640 800 H1600" stroke="#0f766e" stroke-dasharray="7 6" stroke-width="2"><title>ImportPipeline uses ValidationResult (UC-04)</title></path><path d="M1640 1040 H1620 V680 H1100 V672" stroke="#0f766e" stroke-dasharray="7 6" stroke-width="2"><title>AnalyticsService reads Sale (UC-07; planned M4)</title></path><path d="M1640 1060 H1625 V650 H1430 V626" stroke="#0f766e" stroke-dasharray="7 6" stroke-width="2"><title>AnalyticsService reads Inventory (UC-07; planned M4)</title></path><path d="M1640 1540 H1620 V960 H770 V850" stroke="#0f766e" stroke-dasharray="7 6" stroke-width="2"><title>FeedbackAnalysisService reads Feedback (UC-10, UC-11; planned M5)</title></path><path d="M1640 1310 H1625 V1280 H1615 V1770 H1640" stroke="#0f766e" stroke-dasharray="7 6" stroke-width="2"><title>AnomalyService produces Anomaly (UC-08, UC-09; planned M4)</title></path><path d="M1640 210 H1620 V410 H230 V331" stroke="#0f766e" stroke-dasharray="7 6" stroke-width="2"><title>AuthService creates Business (UC-01)</title></path><path d="M1640 225 H1630 V425 H600 V331" stroke="#0f766e" stroke-dasharray="7 6" stroke-width="2"><title>AuthService uses User (UC-01)</title></path><path d="M1640 1090 H1620 V955 H400 V850" stroke="#0f766e" stroke-dasharray="7 6" stroke-width="2"><title>AnalyticsService reads Expense (UC-07; planned M4)</title></path></g><text x="60" y="58" class="title">ScaleUp | P2-20 UML Class Diagram</text>
+<text x="60" y="91" class="subtitle">FYP-1 | domain model and use-case responsibilities | operations from P2-19 UC-01 to UC-11</text>
+<text x="60" y="119" class="tiny">Solid navy = schema/code model | dashed gray = planned scope, not implemented | open triangle = genuine typed-row inheritance</text>
+
+<g><rect x="60" y="145" width="340" height="186" rx="7" fill="white" stroke="#1e3a5f" stroke-width="2.2" />
+<path d="M67 145h326a7 7 0 0 1 7 7v49H60V152a7 7 0 0 1 7-7z" fill="#1e3a5f" />
+<text x="74" y="170" class="class">Business</text>
+<text x="74" y="190" class="stereo">(entity)</text>
+<text x="74" y="221" class="field">business_id: UUID {PK}</text>
+<text x="74" y="244" class="field">business_name: VARCHAR(255)</text>
+<text x="74" y="267" class="field">currency: CHAR(3)</text>
+<text x="74" y="290" class="field">date_format: VARCHAR(10)</text>
+<text x="74" y="313" class="field">low_stock_threshold: INTEGER</text>
+</g>
+<g><rect x="430" y="145" width="340" height="186" rx="7" fill="white" stroke="#1e3a5f" stroke-width="2.2" />
+<path d="M437 145h326a7 7 0 0 1 7 7v49H430V152a7 7 0 0 1 7-7z" fill="#1e3a5f" />
+<text x="444" y="170" class="class">User</text>
+<text x="444" y="190" class="stereo">(entity)</text>
+<text x="444" y="221" class="field">user_id: UUID {PK}</text>
+<text x="444" y="244" class="field">business_id: UUID {FK}</text>
+<text x="444" y="267" class="field">email: VARCHAR(255) {UQ}</text>
+<text x="444" y="290" class="field">password_hash: VARCHAR(255)</text>
+<text x="444" y="313" class="field">created_at: TIMESTAMPTZ</text>
+</g>
+<g><rect x="800" y="145" width="430" height="261" rx="7" fill="white" stroke="#1e3a5f" stroke-width="2.2" />
+<path d="M807 145h416a7 7 0 0 1 7 7v49H800V152a7 7 0 0 1 7-7z" fill="#1e3a5f" />
+<text x="814" y="170" class="class">UploadJob</text>
+<text x="814" y="190" class="stereo">(entity - table: ingestion_jobs)</text>
+<text x="814" y="221" class="field">job_id: UUID {PK}</text>
+<text x="814" y="244" class="field">business_id: UUID {FK}</text>
+<text x="814" y="267" class="field">upload_type: VARCHAR(20)</text>
+<text x="814" y="290" class="field">file_hash: CHAR(64) | status: VARCHAR(30)</text>
+<text x="814" y="313" class="field">row_counts: INTEGERs</text>
+<text x="814" y="336" class="field">file_key: VARCHAR(255)? | error_report: JSONB?</text>
+<line x1="810" y1="353" x2="1220" y2="353" stroke="#cbd5e1" />
+<text x="814" y="372" class="op">+ setProcessing() [UC-04]</text>
+<text x="814" y="394" class="op">+ complete(result) [UC-04]</text>
+</g>
+<g><rect x="1260" y="145" width="340" height="238" rx="7" fill="white" stroke="#1e3a5f" stroke-width="2.2" />
+<path d="M1267 145h326a7 7 0 0 1 7 7v49H1260V152a7 7 0 0 1 7-7z" fill="#1e3a5f" />
+<text x="1274" y="170" class="class">ColumnMapping</text>
+<text x="1274" y="190" class="stereo">(entity)</text>
+<text x="1274" y="221" class="field">mapping_id: BIGINT {PK}</text>
+<text x="1274" y="244" class="field">business_id: UUID {FK}</text>
+<text x="1274" y="267" class="field">upload_type: VARCHAR(20)</text>
+<text x="1274" y="290" class="field">mapping: JSONB</text>
+<text x="1274" y="313" class="field">updated_at: TIMESTAMPTZ</text>
+<line x1="1270" y1="330" x2="1590" y2="330" stroke="#cbd5e1" />
+<text x="1274" y="349" class="op">+ suggest(headers): Mapping [UC-03]</text>
+<text x="1274" y="371" class="op">+ check(mapping, headers): Result [UC-03/04]</text>
+</g>
+<g><rect x="60" y="440" width="340" height="209" rx="7" fill="white" stroke="#1e3a5f" stroke-width="2.2" />
+<path d="M67 440h326a7 7 0 0 1 7 7v49H60V447a7 7 0 0 1 7-7z" fill="#1e3a5f" />
+<text x="74" y="465" class="class">Product</text>
+<text x="74" y="485" class="stereo">(entity)</text>
+<text x="74" y="516" class="field">product_id: BIGINT {PK}</text>
+<text x="74" y="539" class="field">business_id / job_id: UUID {FK}</text>
+<text x="74" y="562" class="field">product_key: VARCHAR(255)</text>
+<text x="74" y="585" class="field">product_name: VARCHAR(255)?</text>
+<text x="74" y="608" class="field">category: VARCHAR(100)?</text>
+<text x="74" y="631" class="field">cost_price: NUMERIC(12,2)?</text>
+</g>
+<g><rect x="430" y="440" width="340" height="140" rx="7" fill="white" stroke="#1e3a5f" stroke-width="2.2" />
+<path d="M437 440h326a7 7 0 0 1 7 7v49H430V447a7 7 0 0 1 7-7z" fill="#1e3a5f" />
+<text x="444" y="465" class="class">Customer</text>
+<text x="444" y="485" class="stereo">(entity - imported key only)</text>
+<text x="444" y="516" class="field">customer_id: BIGINT {PK}</text>
+<text x="444" y="539" class="field">business_id / job_id: UUID {FK}</text>
+<text x="444" y="562" class="field">customer_key: VARCHAR(255)</text>
+</g>
+<g><rect x="800" y="440" width="430" height="232" rx="7" fill="white" stroke="#1e3a5f" stroke-width="2.2" />
+<path d="M807 440h416a7 7 0 0 1 7 7v49H800V447a7 7 0 0 1 7-7z" fill="#1e3a5f" />
+<text x="814" y="465" class="class">Sale</text>
+<text x="814" y="485" class="stereo">(entity - one order line)</text>
+<text x="814" y="516" class="field">sale_id: BIGINT {PK}</text>
+<text x="814" y="539" class="field">business_id / job_id: UUID {FK}</text>
+<text x="814" y="562" class="field">product_id: BIGINT {FK}</text>
+<text x="814" y="585" class="field">customer_id: BIGINT? {FK}</text>
+<text x="814" y="608" class="field">order_id: VARCHAR(100) | sale_date: DATE</text>
+<text x="814" y="631" class="field">quantity: INTEGER | unit_price: NUMERIC(12,2)</text>
+<text x="814" y="654" class="field">total_amount: NUMERIC(14,2)</text>
+</g>
+<g><rect x="1260" y="440" width="340" height="186" rx="7" fill="white" stroke="#1e3a5f" stroke-width="2.2" />
+<path d="M1267 440h326a7 7 0 0 1 7 7v49H1260V447a7 7 0 0 1 7-7z" fill="#1e3a5f" />
+<text x="1274" y="465" class="class">Inventory</text>
+<text x="1274" y="485" class="stereo">(entity - stock snapshot)</text>
+<text x="1274" y="516" class="field">inventory_id: BIGINT {PK}</text>
+<text x="1274" y="539" class="field">business_id / job_id: UUID {FK}</text>
+<text x="1274" y="562" class="field">product_id: BIGINT {FK}</text>
+<text x="1274" y="585" class="field">snapshot_date: DATE</text>
+<text x="1274" y="608" class="field">stock_quantity: INTEGER</text>
+</g>
+<g><rect x="60" y="740" width="340" height="186" rx="7" fill="white" stroke="#1e3a5f" stroke-width="2.2" />
+<path d="M67 740h326a7 7 0 0 1 7 7v49H60V747a7 7 0 0 1 7-7z" fill="#1e3a5f" />
+<text x="74" y="765" class="class">Expense</text>
+<text x="74" y="785" class="stereo">(entity)</text>
+<text x="74" y="816" class="field">expense_id: BIGINT {PK}</text>
+<text x="74" y="839" class="field">business_id / job_id: UUID {FK}</text>
+<text x="74" y="862" class="field">expense_date: DATE</text>
+<text x="74" y="885" class="field">category: VARCHAR(100) | amount: NUMERIC(14,2)</text>
+<text x="74" y="908" class="field">description: TEXT?</text>
+</g>
+<g><rect x="430" y="740" width="340" height="209" rx="7" fill="white" stroke="#1e3a5f" stroke-width="2.2" />
+<path d="M437 740h326a7 7 0 0 1 7 7v49H430V747a7 7 0 0 1 7-7z" fill="#1e3a5f" />
+<text x="444" y="765" class="class">Feedback</text>
+<text x="444" y="785" class="stereo">(entity)</text>
+<text x="444" y="816" class="field">feedback_id: BIGINT {PK}</text>
+<text x="444" y="839" class="field">business_id / job_id: UUID {FK}</text>
+<text x="444" y="862" class="field">product_id: BIGINT? {FK}</text>
+<text x="444" y="885" class="field">feedback_date: DATE | review_text: TEXT</text>
+<text x="444" y="908" class="field">rating: SMALLINT? | review_id: VARCHAR(100)?</text>
+<text x="444" y="931" class="field">sentiment / topics / embedding: planned M5</text>
+</g>
+<g><rect x="800" y="740" width="430" height="163" rx="7" fill="white" stroke="#1e3a5f" stroke-width="2.2" />
+<path d="M807 740h416a7 7 0 0 1 7 7v49H800V747a7 7 0 0 1 7-7z" fill="#1e3a5f" />
+<text x="814" y="765" class="class">RejectedRow</text>
+<text x="814" y="785" class="stereo">(entity)</text>
+<text x="814" y="816" class="field">rejected_id: BIGINT {PK}</text>
+<text x="814" y="839" class="field">business_id / job_id: UUID {FK}</text>
+<text x="814" y="862" class="field">row_number: INTEGER</text>
+<text x="814" y="885" class="field">column_name: VARCHAR(255)? | reason: TEXT</text>
+</g>
+<g><rect x="1260" y="740" width="340" height="163" rx="7" fill="white" stroke="#1e3a5f" stroke-width="2.2" />
+<path d="M1267 740h326a7 7 0 0 1 7 7v49H1260V747a7 7 0 0 1 7-7z" fill="#1e3a5f" />
+<text x="1274" y="765" class="class">ValidationResult</text>
+<text x="1274" y="785" class="stereo">(validation DTO)</text>
+<text x="1274" y="816" class="field">total_rows: INTEGER</text>
+<text x="1274" y="839" class="field">good: list[_Row]</text>
+<text x="1274" y="862" class="field">issues: list[RowIssue]</text>
+<text x="1274" y="885" class="field">returned: INTEGER | returned_value: Decimal</text>
+</g>
+<g><rect x="1260" y="990" width="340" height="117" rx="7" fill="white" stroke="#1e3a5f" stroke-width="2.2" />
+<path d="M1267 990h326a7 7 0 0 1 7 7v49H1260V997a7 7 0 0 1 7-7z" fill="#1e3a5f" />
+<text x="1274" y="1015" class="class">RowIssue</text>
+<text x="1274" y="1035" class="stereo">(validation DTO)</text>
+<text x="1274" y="1066" class="field">row: INTEGER | column: STRING</text>
+<text x="1274" y="1089" class="field">reason: STRING</text>
+</g>
+<g><rect x="1640" y="145" width="470" height="117" rx="7" fill="white" stroke="#1e3a5f" stroke-width="2.2" />
+<path d="M1647 145h456a7 7 0 0 1 7 7v49H1640V152a7 7 0 0 1 7-7z" fill="#1e3a5f" />
+<text x="1654" y="170" class="class">AuthService</text>
+<text x="1654" y="190" class="stereo">(service abstraction)</text>
+<text x="1654" y="221" class="field">+ signUp(business, email, password): Token [UC-01]</text>
+<text x="1654" y="244" class="field">+ logIn(email, password): Token [UC-01]</text>
+</g>
+<g><rect x="1640" y="375" width="470" height="163" rx="7" fill="white" stroke="#1e3a5f" stroke-width="2.2" />
+<path d="M1647 375h456a7 7 0 0 1 7 7v49H1640V382a7 7 0 0 1 7-7z" fill="#1e3a5f" />
+<text x="1654" y="400" class="class">UploadService</text>
+<text x="1654" y="420" class="stereo">(service abstraction)</text>
+<text x="1654" y="451" class="field">+ preview(file, type): Preview [UC-02/03]</text>
+<text x="1654" y="474" class="field">+ upload(file, type, mapping): UploadJob [UC-02]</text>
+<text x="1654" y="497" class="field">+ resolveDuplicate(choice): Result [UC-05]</text>
+<text x="1654" y="520" class="field">+ getImportResult(job_id): Result [UC-06]</text>
+</g>
+<g><rect x="1640" y="675" width="470" height="163" rx="7" fill="white" stroke="#1e3a5f" stroke-width="2.2" />
+<path d="M1647 675h456a7 7 0 0 1 7 7v49H1640V682a7 7 0 0 1 7-7z" fill="#1e3a5f" />
+<text x="1654" y="700" class="class">ImportPipeline</text>
+<text x="1654" y="720" class="stereo">(service abstraction)</text>
+<text x="1654" y="751" class="field">+ processJob(job_id): Result [UC-04]</text>
+<text x="1654" y="774" class="field">+ validateRows(kind, rows): ValidationResult [UC-04]</text>
+<text x="1654" y="797" class="field">+ cleanAndTransform(rows): Rows [UC-04]</text>
+<text x="1654" y="820" class="field">+ bulkLoad(rows): Counts [UC-04]</text>
+</g>
+<g><rect x="1640" y="990" width="470" height="140" rx="7" fill="#f1f5f9" stroke="#64748b" stroke-width="2.2" stroke-dasharray="9 6" />
+<path d="M1647 990h456a7 7 0 0 1 7 7v49H1640V997a7 7 0 0 1 7-7z" fill="#64748b" />
+<text x="1654" y="1015" class="class">AnalyticsService</text>
+<text x="1654" y="1035" class="stereo">planned - M4</text>
+<text x="1654" y="1066" class="field">+ salesDashboard(period) [UC-07]</text>
+<text x="1654" y="1089" class="field">+ inventoryDashboard() [UC-07]</text>
+<text x="1654" y="1112" class="field">+ expenseDashboard(period) [UC-07]</text>
+</g>
+<g><rect x="1640" y="1240" width="470" height="140" rx="7" fill="#f1f5f9" stroke="#64748b" stroke-width="2.2" stroke-dasharray="9 6" />
+<path d="M1647 1240h456a7 7 0 0 1 7 7v49H1640V1247a7 7 0 0 1 7-7z" fill="#64748b" />
+<text x="1654" y="1265" class="class">AnomalyService</text>
+<text x="1654" y="1285" class="stereo">planned - M4</text>
+<text x="1654" y="1316" class="field">+ detectScheduled() [UC-08]</text>
+<text x="1654" y="1339" class="field">+ listByType(type) [UC-09]</text>
+<text x="1654" y="1362" class="field">+ getEvidence(anomaly_id) [UC-09]</text>
+</g>
+<g><rect x="1640" y="1480" width="470" height="117" rx="7" fill="#f1f5f9" stroke="#64748b" stroke-width="2.2" stroke-dasharray="9 6" />
+<path d="M1647 1480h456a7 7 0 0 1 7 7v49H1640V1487a7 7 0 0 1 7-7z" fill="#64748b" />
+<text x="1654" y="1505" class="class">FeedbackAnalysisService</text>
+<text x="1654" y="1525" class="stereo">planned - M5</text>
+<text x="1654" y="1556" class="field">+ analyzeFeedback() [UC-10]</text>
+<text x="1654" y="1579" class="field">+ searchByMeaning(query) [UC-11]</text>
+</g>
+<g><rect x="1640" y="1710" width="470" height="117" rx="7" fill="#f1f5f9" stroke="#64748b" stroke-width="2.2" stroke-dasharray="9 6" />
+<path d="M1647 1710h456a7 7 0 0 1 7 7v49H1640V1717a7 7 0 0 1 7-7z" fill="#64748b" />
+<text x="1654" y="1735" class="class">Anomaly</text>
+<text x="1654" y="1755" class="stereo">planned - no current table</text>
+<text x="1654" y="1786" class="field">type: VARCHAR | date: DATE</text>
+<text x="1654" y="1809" class="field">metric / size / evidence [UC-09]</text>
+</g>
+<g><rect x="2220" y="145" width="500" height="94" rx="7" fill="white" stroke="#7c3aed" stroke-width="2.2" />
+<path d="M2227 145h486a7 7 0 0 1 7 7v49H2220V152a7 7 0 0 1 7-7z" fill="#7c3aed" />
+<text x="2234" y="170" class="class">_Row</text>
+<text x="2234" y="190" class="stereo">(base Pydantic model)</text>
+<text x="2234" y="221" class="field">model_config: ConfigDict</text>
+</g>
+<g><rect x="2160" y="350" width="270" height="140" rx="7" fill="white" stroke="#1e3a5f" stroke-width="2.2" />
+<path d="M2167 350h256a7 7 0 0 1 7 7v49H2160V357a7 7 0 0 1 7-7z" fill="#1e3a5f" />
+<text x="2174" y="375" class="class">SalesRow</text>
+<text x="2174" y="395" class="stereo">(typed upload row)</text>
+<text x="2174" y="426" class="field">order_id: str | date: date</text>
+<text x="2174" y="449" class="field">quantity: int | product_code/name: str?</text>
+<text x="2174" y="472" class="field">unit_price/total: Decimal?</text>
+</g>
+<g><rect x="2450" y="350" width="270" height="140" rx="7" fill="white" stroke="#1e3a5f" stroke-width="2.2" />
+<path d="M2457 350h256a7 7 0 0 1 7 7v49H2450V357a7 7 0 0 1 7-7z" fill="#1e3a5f" />
+<text x="2464" y="375" class="class">InventoryRow</text>
+<text x="2464" y="395" class="stereo">(typed upload row)</text>
+<text x="2464" y="426" class="field">product_code/name: str?</text>
+<text x="2464" y="449" class="field">stock_quantity: int | date: date?</text>
+<text x="2464" y="472" class="field">cost_price: Decimal?</text>
+</g>
+<g><rect x="2160" y="610" width="270" height="140" rx="7" fill="white" stroke="#1e3a5f" stroke-width="2.2" />
+<path d="M2167 610h256a7 7 0 0 1 7 7v49H2160V617a7 7 0 0 1 7-7z" fill="#1e3a5f" />
+<text x="2174" y="635" class="class">ExpenseRow</text>
+<text x="2174" y="655" class="stereo">(typed upload row)</text>
+<text x="2174" y="686" class="field">date: date | category: str</text>
+<text x="2174" y="709" class="field">amount: Decimal</text>
+<text x="2174" y="732" class="field">description: str?</text>
+</g>
+<g><rect x="2450" y="610" width="270" height="140" rx="7" fill="white" stroke="#1e3a5f" stroke-width="2.2" />
+<path d="M2457 610h256a7 7 0 0 1 7 7v49H2450V617a7 7 0 0 1 7-7z" fill="#1e3a5f" />
+<text x="2464" y="635" class="class">FeedbackRow</text>
+<text x="2464" y="655" class="stereo">(typed upload row)</text>
+<text x="2464" y="686" class="field">date: date | review_text: str</text>
+<text x="2464" y="709" class="field">rating: int? | review_id: str?</text>
+<text x="2464" y="732" class="field">product_name: str?</text>
+</g>
+<rect x="60" y="1270" width="1530" height="565" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2" />
+<text x="80" y="1304" class="section">Associations and multiplicities from the ERD / validation model</text>
+<rect x="84" y="1325" width="475" height="58" rx="6" fill="white" stroke="#cbd5e1" />
+<text x="97" y="1360" class="assoc">Business 1  --  0..* User</text>
+<rect x="585" y="1325" width="475" height="58" rx="6" fill="white" stroke="#cbd5e1" />
+<text x="598" y="1360" class="assoc">Business 1  --  0..* UploadJob</text>
+<rect x="1090" y="1325" width="475" height="58" rx="6" fill="white" stroke="#cbd5e1" />
+<text x="1103" y="1360" class="assoc">Business 1  --  0..4 ColumnMapping</text>
+<rect x="84" y="1413" width="475" height="58" rx="6" fill="white" stroke="#cbd5e1" />
+<text x="97" y="1448" class="assoc">Business 1  --  0..* Product / Customer</text>
+<rect x="585" y="1413" width="475" height="58" rx="6" fill="white" stroke="#cbd5e1" />
+<text x="598" y="1448" class="assoc">Business 1  --  0..* Sale / Inventory</text>
+<rect x="1090" y="1413" width="475" height="58" rx="6" fill="white" stroke="#cbd5e1" />
+<text x="1103" y="1448" class="assoc">Business 1  --  0..* Expense / Feedback</text>
+<rect x="84" y="1501" width="475" height="58" rx="6" fill="white" stroke="#cbd5e1" />
+<text x="97" y="1536" class="assoc">Business 1  --  0..* RejectedRow</text>
+<rect x="585" y="1501" width="475" height="58" rx="6" fill="white" stroke="#cbd5e1" />
+<text x="598" y="1536" class="assoc">UploadJob 1  --  0..* imported data rows</text>
+<rect x="1090" y="1501" width="475" height="58" rx="6" fill="white" stroke="#cbd5e1" />
+<text x="1103" y="1536" class="assoc">UploadJob 1  --  0..* RejectedRow</text>
+<rect x="84" y="1589" width="475" height="58" rx="6" fill="white" stroke="#cbd5e1" />
+<text x="97" y="1624" class="assoc">Product 1  --  0..* Sale</text>
+<rect x="585" y="1589" width="475" height="58" rx="6" fill="white" stroke="#cbd5e1" />
+<text x="598" y="1624" class="assoc">Customer 0..1  --  0..* Sale</text>
+<rect x="1090" y="1589" width="475" height="58" rx="6" fill="white" stroke="#cbd5e1" />
+<text x="1103" y="1624" class="assoc">Product 1  --  0..* Inventory</text>
+<rect x="84" y="1677" width="475" height="58" rx="6" fill="white" stroke="#cbd5e1" />
+<text x="97" y="1712" class="assoc">Product 0..1  --  0..* Feedback</text>
+<rect x="585" y="1677" width="475" height="58" rx="6" fill="white" stroke="#cbd5e1" />
+<text x="598" y="1712" class="assoc">ValidationResult 1  --  0..* RowIssue</text>
+<rect x="1090" y="1677" width="475" height="58" rx="6" fill="white" stroke="#cbd5e1" />
+<text x="1103" y="1712" class="assoc">ValidationResult 1  --  0..* valid _Row</text>
+<path d="M2295 350V320H2470M2585 350V320H2470M2160 690H2140V320H2470M2720 690H2740V320H2470M2470 320V265" fill="none" stroke="#7c3aed" stroke-width="2.2" />
+<text x="2220" y="900" class="tiny">SalesRow, InventoryRow, ExpenseRow and FeedbackRow</text>
+<text x="2220" y="922" class="tiny">extend _Row in backend/app/schemas.py.</text>
+<rect x="2160" y="960" width="560" height="130" rx="10" fill="#f1f5f9" stroke="#cbd5e1" />
+<text x="2180" y="992" class="section">Legend</text>
+<line x1="2180" y1="1020" x2="2250" y2="1020" stroke="#1e3a5f" stroke-width="3" /><text x="2260" y="1025" class="tiny">schema/code model</text>
+<line x1="2440" y1="1020" x2="2510" y2="1020" stroke="#64748b" stroke-width="3" stroke-dasharray="9 6" /><text x="2520" y="1025" class="tiny">planned</text>
+<path d="M2180 1055 L2195 1040 L2210 1055 Z" fill="white" stroke="#7c3aed" stroke-width="2" /><text x="2220" y="1058" class="tiny">real inheritance</text>
+<text x="2420" y="1058" class="tiny">? = nullable</text>
+<rect x="2160" y="1140" width="560" height="650" rx="10" fill="#fff7ed" stroke="#fdba74" stroke-width="2" />
+<text x="2180" y="1175" class="section">Use-case links and scope notes</text>
+<text x="2180" y="1210" class="tiny">UC-01: AuthService -&gt; User, Business</text><text x="2180" y="1240" class="tiny">UC-02 to UC-06: UploadService -&gt; UploadJob</text><text x="2180" y="1270" class="tiny">UC-03/04: UploadService -&gt; ColumnMapping</text><text x="2180" y="1300" class="tiny">UC-04: ImportPipeline -&gt; typed rows, validation</text><text x="2180" y="1330" class="tiny">UC-07: AnalyticsService -&gt; Sale/Inventory/Expense (M4)</text><text x="2180" y="1360" class="tiny">UC-08/09: AnomalyService -&gt; evidence (M4)</text><text x="2180" y="1390" class="tiny">UC-10/11: FeedbackAnalysisService -&gt; Feedback (M5)</text><text x="2180" y="1430" class="tiny">Service classes show responsibilities; deployed code uses</text><text x="2180" y="1455" class="tiny">route/module functions rather than these class names.</text><text x="2180" y="1490" class="tiny">Anomaly is planned; no anomaly table exists in the ERD.</text><text x="2180" y="1525" class="tiny">Feedback sentiment, topics and embeddings are planned M5</text><text x="2180" y="1550" class="tiny">outputs, not current Feedback table columns.</text><text x="2180" y="1580" class="tiny">Upload replacement is not implemented (P2-19/API notes OI-9);</text><text x="2180" y="1605" class="tiny">UC-05 supports skip and reports replace as not built.</text><path d="M2460 265 L2470 244 L2480 265 Z" fill="white" stroke="#7c3aed" stroke-width="2" /></svg>
