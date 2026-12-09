@@ -229,6 +229,16 @@ h1, h2, h3, h4, h5, h6 {
   to { transform: scale(1.03) translateX(1%); }
 }
 
+@keyframes routeProgressSlide {
+  0% { transform: translateX(-100%); }
+  50% { transform: translateX(30%); }
+  100% { transform: translateX(100%); }
+}
+
+.route-progress-bar {
+  animation: routeProgressSlide 1s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -239,6 +249,10 @@ h1, h2, h3, h4, h5, h6 {
     transition: none !important;
     transform: none !important;
     opacity: 1 !important;
+  }
+
+  .animate-spin, .animate-pulse, .route-progress-bar {
+    animation: none !important;
   }
 }
 

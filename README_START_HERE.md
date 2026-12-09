@@ -8,7 +8,7 @@ Nothing here has been pushed or sent. Commit and PR from your own accounts.
 | --- | --- | --- | --- | --- |
 | P2-19 ERD | Alishba | ERD PNG/PDF + source | `docs/ScaleUp_ERD.png`, `.pdf`, `.svg`; source `db/erd_source/` | `db/erd_source/verify.py`: 91 columns (11 tables), 21 foreign keys, 11 primary keys all match the real database |
 | P2-06 Schema (migrations) | Alishba | Migration PR | `db/001_create_core_tables.up.sql`, `002_...`, `003_...`, `000_drop_all.down.sql` | `tests/results/report.md`: migrations up, down, up again on a fresh database |
-| P2-07 Schema + seed | Aqdas | Migration PR + seed log | The expenses, feedback, column_mappings and rejected_rows tables are already in migrations 001-004; run `psql -d scaleup_dev -f db/seed.sql` for idempotent SQL sample data, or use `py db/seed.py` and `py backend/scripts/load_demo_data.py` for generated CSV uploads | `db/seed_run_log.txt` records API-loader runs; `db/constraint_checks_output.txt` (21 checks) |
+| P2-07 Schema + seed | Aqdas | Migration PR + seed log | same migrations; seed data = `db/seed_files/files/*.csv` loaded by `backend/scripts/load_demo_data.py` (`db/seed.py` is only the generator, do not run it) | `db/seed_run_log.txt`: 1,825 sales, 560 stock, 33 expenses, 120 reviews, 0 rejected; `db/constraint_checks_output.txt` (21 checks) |
 | P2-16 SRS v1.0 | Aqdas | PDF in /docs, sent to sir on Fri 6 Nov | `docs/ScaleUp_SRS_v1.0.pdf` (28 pages) | Read the checklist below first |
 | Extra | | Data dictionary | `docs/ScaleUp_Data_Dictionary.pdf` | matches the migrations |
 

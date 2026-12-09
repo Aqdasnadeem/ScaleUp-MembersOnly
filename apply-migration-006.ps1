@@ -1,0 +1,6 @@
+$env:PGHOST = 'localhost'
+$env:PGPORT = '5432'
+$env:PGUSER = 'postgres'
+$env:PGDATABASE = 'scaleup_dev'
+$env:PGPASSWORD = Read-Host 'postgres password for scaleup_dev'
+psql -f 'D:\ScaleUp-Project\db\006_create_anomalies.up.sql'

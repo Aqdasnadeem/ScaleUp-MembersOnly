@@ -3,6 +3,8 @@ BR-18: repeated order_id + product lines are merged in memory (sum quantity, sum
 average = total / quantity). Never 'quantity = quantity + new' in SQL, so re-uploading cannot double quantities."""
 import hashlib
 from .schemas import RowIssue
+from .sentiment import classify_sentiment
+from .topics import classify_topic
 
 def transform(kind, good):
     """good = [(row_number, model)]. Returns (rows, extra_issues, merged_count); rows are plain dicts for the loader."""
@@ -44,5 +46,7 @@ def transform(kind, good):
         for rn, g in good:
             k = ("id:" + g.review_id) if g.review_id else ("dt:%s|%s" % (g.date.isoformat(), g.review_text))
             rows.append(dict(d=g.date, txt=g.review_text, rt=g.rating, rid=g.review_id, pn=g.product_name,
+                             sentiment_label=classify_sentiment(g.review_text),
+                             topic_label=classify_topic(g.review_text),
                              hash=hashlib.sha256(k.encode()).hexdigest()))
     return rows, issues, merged

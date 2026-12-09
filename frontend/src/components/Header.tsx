@@ -55,17 +55,13 @@ export default function Header({
       <button
         type="button"
         onClick={onMenuClick}
-        aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+        aria-label="Open navigation menu"
         id="mobile-navigation-toggle"
         aria-controls="primary-navigation"
         aria-expanded={isMobileMenuOpen}
         className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E8DCC8] bg-white text-[#1F2A44] transition-colors hover:bg-[#F6F1E8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#88682A] lg:hidden"
       >
-        {isMobileMenuOpen ? (
-          <X aria-hidden="true" className="h-5 w-5" />
-        ) : (
-          <Menu aria-hidden="true" className="h-5 w-5" />
-        )}
+        <Menu aria-hidden="true" className="h-5 w-5" />
       </button>
       <button
         type="button"

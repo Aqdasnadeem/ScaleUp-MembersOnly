@@ -1,0 +1,729 @@
+
+=== backend/app/pipeline.py
+diff --git "a/C:\\Users\\DELL\\AppData\\Local\\Temp\\p253\\backend__app__pipeline.py" "b/D:\\ScaleUp-Project\\backend\\app\\pipeline.py"
+index 58f45e7..25610f9 100644
+--- "a/C:\\Users\\DELL\\AppData\\Local\\Temp\\p253\\backend__app__pipeline.py"
++++ "b/D:\\ScaleUp-Project\\backend\\app\\pipeline.py"
+@@ -16,25 +16,6 @@ from .loader import bulk_load, cost_conflicts, remove_job_rows
+ class TemporaryFailure(Exception):
+     """The job itself is fine; the database (or network) had a problem. Worth another try."""
+ 
+-def _is_transient_load_error(error):
+-    """Recognize connection-loss RuntimeErrors from adapters that do not use psycopg exceptions."""
+-    if not isinstance(error, RuntimeError):
+-        return False
+-    message = str(error).lower()
+-    return any(
+-        phrase in message
+-        for phrase in (
+-            "lost connection",
+-            "connection lost",
+-            "connection reset",
+-            "connection refused",
+-            "server closed the connection",
+-            "database went away",
+-            "timed out",
+-            "timeout",
+-        )
+-    )
+-
+ def _report(issues):
+     return [i.model_dump() for i in issues[:config.ERROR_REPORT_MAX]]
+ 
+@@ -51,34 +32,23 @@ def save_rejected(cur, job, issues):
+ def _fail(conn, job, msg, total=0, issues=(), returned=0):
+     cur = conn.cursor()
+     save_rejected(cur, job, issues)
+-    cur.execute("update ingestion_jobs set status='failed', total_rows=%s, loaded_rows=0, skipped_rows=0, rejected_rows=%s, returned_rows=%s, message=%s, error_report=%s, completed_at=now() where job_id=%s",
++    cur.execute("update ingestion_jobs set status='failed', total_rows=%s, loaded_rows=0, rejected_rows=%s, returned_rows=%s, message=%s, error_report=%s, completed_at=now() where job_id=%s",
+                 (total, len(issues), returned, msg, json.dumps(_report(list(issues))), job))
+     conn.commit()
+     return dict(status="failed", job_id=job, loaded=0, skipped=0, returned=returned, issues=list(issues), message=msg)
+ 
+ def process_job(conn, job_id, replace_job=None):
+     cur = conn.cursor()
+-    cur.execute("""select j.business_id, j.upload_type, j.snapshot_date, b.date_format,
+-                          j.status, j.total_rows, j.loaded_rows, j.skipped_rows,
+-                          j.rejected_rows, j.returned_rows, j.message, j.error_report
++    cur.execute("""select j.business_id, j.upload_type, j.snapshot_date, b.date_format
+                    from ingestion_jobs j join businesses b using (business_id) where j.job_id=%s""", (job_id,))
+     row = cur.fetchone()
+     if not row:
+         raise LookupError("job not found")
+-    biz, kind, snapshot, date_format, status, total, loaded, skipped, rejected, returned, message, error_report = row
+-    if status in ("completed", "completed_with_warnings", "failed", "replaced"):
+-        issues = error_report or []
+-        if isinstance(issues, str):
+-            issues = json.loads(issues)
+-        return dict(status=status, job_id=job_id, total=total,
+-                    loaded=0 if status in ("completed", "completed_with_warnings") else loaded,
+-                    skipped=0 if status in ("completed", "completed_with_warnings") else skipped,
+-                    rejected=rejected, returned=returned,
+-                    issues=issues, message=message)
++    biz, kind, snapshot, date_format = row
+     cur.execute("select mapping from column_mappings where business_id=%s and upload_type=%s", (biz, kind))
+     m = cur.fetchone()
+     mapping = m[0] if m else {}
+-    cur.execute("update ingestion_jobs set status='processing', started_at=coalesce(started_at, now()) where job_id=%s", (job_id,))
++    cur.execute("update ingestion_jobs set status='processing' where job_id=%s", (job_id,))
+     conn.commit()
+     try:
+         cur.execute("select file_key from ingestion_jobs where job_id=%s", (job_id,))
+@@ -140,27 +110,6 @@ def process_job(conn, job_id, replace_job=None):
+         raise TemporaryFailure("%s: %s" % (type(e).__name__, str(e).splitlines()[0] if str(e) else ""))
+     except Exception as e:                                 # nothing partial is left behind
+         conn.rollback()
+-        if _is_transient_load_error(e):
+-            message = "internal error: %s: %s" % (type(e).__name__, str(e).splitlines()[0])
+-            cur = conn.cursor()
+-            cur.execute(
+-                """update ingestion_jobs
+-                   set status='processing', loaded_rows=0, skipped_rows=0,
+-                       message=%s, completed_at=null
+-                   where job_id=%s""",
+-                (message, job_id),
+-            )
+-            conn.commit()
+-            return dict(
+-                status="failed",
+-                job_id=job_id,
+-                loaded=0,
+-                skipped=0,
+-                returned=returned,
+-                issues=issues,
+-                message=message,
+-                retryable=True,
+-            )
+         return _fail(conn, job_id, "internal error: %s: %s" % (type(e).__name__, str(e).splitlines()[0]), total, issues)
+ 
+ if __name__ == "__main__":                                  # python -m app.pipeline <job_id>   (demo helper)
+=== backend/app/routes_auth.py
+diff --git "a/C:\\Users\\DELL\\AppData\\Local\\Temp\\p253\\backend__app__routes_auth.py" "b/D:\\ScaleUp-Project\\backend\\app\\routes_auth.py"
+index 6d42bf3..14f6fe1 100644
+--- "a/C:\\Users\\DELL\\AppData\\Local\\Temp\\p253\\backend__app__routes_auth.py"
++++ "b/D:\\ScaleUp-Project\\backend\\app\\routes_auth.py"
+@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
+ from pydantic import BaseModel, Field, field_validator
+ from . import config
+ from .auth import create_token, current_business_id
+-from .db import get_conn
++from .routes_uploads import get_conn
+ from .security import hash_password, verify_password
+ 
+ router = APIRouter(prefix="/auth", tags=["auth"])
+=== backend/app/routes_uploads.py
+diff --git "a/C:\\Users\\DELL\\AppData\\Local\\Temp\\p253\\backend__app__routes_uploads.py" "b/D:\\ScaleUp-Project\\backend\\app\\routes_uploads.py"
+index f76458e..765ff09 100644
+--- "a/C:\\Users\\DELL\\AppData\\Local\\Temp\\p253\\backend__app__routes_uploads.py"
++++ "b/D:\\ScaleUp-Project\\backend\\app\\routes_uploads.py"
+@@ -15,11 +15,18 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
+ from fastapi.responses import JSONResponse, Response
+ from . import cleaning as C, config
+ from .auth import current_business_id
+-from .db import get_conn
++from .db import connect
+ from .mapping import FIELDS, REQUIRED, TEMPLATES, check_mapping, suggest_mapping
+ 
+ router = APIRouter(prefix="/uploads", tags=["uploads"])
+ 
++def get_conn():
++    conn = connect()
++    try:
++        yield conn
++    finally:
++        conn.close()
++
+ async def _read_checked(file: UploadFile, upload_type: str):
+     """FR-UP-02: wrong type or too big is refused before anything is saved."""
+     if upload_type not in config.UPLOAD_TYPES:
+@@ -43,8 +50,8 @@ def _head(raw: bytes):
+ def _saved_mapping(conn, biz, kind):
+     cur = conn.cursor()
+     cur.execute("select mapping from column_mappings where business_id=%s and upload_type=%s", (biz, kind))
+-    row = cur.fetchone()
+-    return row[0] if row else None
++    r = cur.fetchone()
++    return r[0] if r else None
+ 
+ @router.post("/preview")
+ async def preview(file: UploadFile = File(...), upload_type: str = Form(...), biz: uuid.UUID = Depends(current_business_id), conn=Depends(get_conn)):
+@@ -93,11 +100,8 @@ async def create_upload(file: UploadFile = File(...), upload_type: str = Form(..
+     file_key = "%s.csv" % job                                            # where the original is kept (OI-8: local disk now, object storage later)
+     cur.execute("""insert into ingestion_jobs(job_id,business_id,upload_type,file_name,file_hash,snapshot_date,status,file_key)
+                    values(%s,%s,%s,%s,%s,%s,'pending',%s)""", (str(job), str(biz), upload_type, (file.filename or "upload.csv")[:255], file_hash, snapshot_date, file_key))
+-    cur.execute("""insert into column_mappings(business_id,upload_type,mapping)
+-                   values(%s,%s,%s)
+-                   on conflict (business_id,upload_type)
+-                   do update set mapping=excluded.mapping, updated_at=now()""",
+-                (str(biz), upload_type, json.dumps(chosen)))
++    cur.execute("""insert into column_mappings(business_id,upload_type,mapping) values(%s,%s,%s)
++                   on conflict (business_id,upload_type) do update set mapping=excluded.mapping, updated_at=now()""", (str(biz), upload_type, json.dumps(chosen)))
+     os.makedirs(config.UPLOAD_DIR, exist_ok=True)
+     with open(os.path.join(config.UPLOAD_DIR, file_key), "wb") as f:       # original file kept (EI-07)
+         f.write(raw)
+@@ -139,7 +143,6 @@ def get_upload(job_id: uuid.UUID, biz: uuid.UUID = Depends(current_business_id),
+     keys = ["job_id", "upload_type", "file_name", "status", "total_rows", "loaded_rows", "rejected_rows", "skipped_rows", "returned_rows", "message", "error_report", "created_at", "completed_at"]
+     out = dict(zip(keys, r))
+     out["job_id"] = str(out["job_id"])
+-    out["error_report"] = out["error_report"] or []
+     out["created_at"] = out["created_at"].isoformat()
+     out["completed_at"] = out["completed_at"].isoformat() if out["completed_at"] else None
+     return out
+=== backend/app/worker.py
+diff --git "a/C:\\Users\\DELL\\AppData\\Local\\Temp\\p253\\backend__app__worker.py" "b/D:\\ScaleUp-Project\\backend\\app\\worker.py"
+index fd34485..245b43a 100644
+--- "a/C:\\Users\\DELL\\AppData\\Local\\Temp\\p253\\backend__app__worker.py"
++++ "b/D:\\ScaleUp-Project\\backend\\app\\worker.py"
+@@ -1,190 +1,114 @@
+-"""Background processor for pending CSV ingestion jobs."""
+-import logging
++"""P2-51: background worker. Takes the next pending job, runs validate -> clean -> load (app/pipeline.py), retries TEMPORARY
++failures (max 3 attempts) and marks the job completed / completed_with_warnings / failed.
++  - A bad CSV or bad data fails at once (it would fail the same way 3 times): pipeline.process_job marks it failed.
++  - Only a temporary problem (lost DB connection, deadlock) is retried. The load runs in one transaction, so a failed
++    attempt leaves nothing behind, and the load itself skips rows that already exist: a retry cannot create duplicates.
++  - After the last attempt the job is marked failed with a plain message.
++Run:  py -m app.worker            (keeps running, polls every 2 s)      py -m app.worker --once   (one job, then stops)
++Several workers may run: take_next_job uses FOR UPDATE SKIP LOCKED, so two workers never take the same job.
++A worker that crashes leaves its job in 'processing'. Every worker puts such jobs back to 'pending' once they have been processing
++longer than config.WORKER_STUCK_MINUTES (started_at), at start and before each look for work. The load is all-or-nothing and skips
++rows that already exist, so running a recovered job again cannot duplicate anything."""
++import sys
+ import time
+-
++import uuid
+ import psycopg2
+-
+-from . import config, pipeline
++from . import config
+ from .db import connect
++from .pipeline import TemporaryFailure, process_job
+ 
+-logger = logging.getLogger(__name__)
+-process_job = pipeline.process_job
+-
+-_TEMPORARY_FAILURES = (
+-    pipeline.TemporaryFailure,
+-    psycopg2.OperationalError,
+-    psycopg2.InterfaceError,
+-)
++TEMPORARY = (TemporaryFailure, psycopg2.OperationalError, psycopg2.InterfaceError)
+ 
++def recover_stuck_jobs(conn, minutes=None) -> int:
++    """Jobs 'processing' for longer than `minutes` were left by a crashed worker. Their load is all-or-nothing, so they are safe to run again.
++    A job another live worker is still running is younger than the limit and is left alone."""
++    minutes = config.WORKER_STUCK_MINUTES if minutes is None else minutes
++    cur = conn.cursor()
++    cur.execute("""update ingestion_jobs set status='pending', started_at=null
++                   where status='processing' and (started_at is null or started_at < now() - make_interval(mins => %s))""", (minutes,))
++    n = cur.rowcount; conn.commit()
++    return n
+ 
+ def take_next_job(conn):
+-    """Atomically claim the oldest pending job, skipping jobs locked by other workers."""
++    """Oldest pending job, marked 'processing' in the same statement. SKIP LOCKED: two workers never take the same job."""
+     cur = conn.cursor()
+-    cur.execute(
+-        """with next_job as (
+-               select job_id
+-               from ingestion_jobs
+-               where status='pending'
+-               order by created_at, job_id
+-               for update skip locked
+-               limit 1
+-           )
+-           update ingestion_jobs as job
+-           set status='processing', started_at=now(), completed_at=null,
+-               total_rows=0, loaded_rows=0, skipped_rows=0, rejected_rows=0,
+-               returned_rows=0, message=null, error_report=null
+-           from next_job
+-           where job.job_id=next_job.job_id
+-           returning job.job_id"""
+-    )
+-    row = cur.fetchone()
+-    conn.commit()
++    cur.execute("""update ingestion_jobs set status='processing', started_at=now()
++                   where job_id = (select job_id from ingestion_jobs where status='pending' order by created_at, job_id
++                                   for update skip locked limit 1)
++                   returning job_id""")
++    row = cur.fetchone(); conn.commit()
+     return row[0] if row else None
+ 
+-
+-def recover_stuck_jobs(conn):
+-    """Requeue processing jobs whose worker lease is older than the recovery limit."""
+-    cur = conn.cursor()
+-    cur.execute(
+-        """update ingestion_jobs
+-           set status='pending', started_at=null, completed_at=null
+-           where status='processing'
+-             and started_at < now() - (%s * interval '1 minute')
+-           returning job_id""",
+-        (config.WORKER_STUCK_MINUTES,),
+-    )
+-    recovered = len(cur.fetchall())
+-    conn.commit()
+-    return recovered
+-
+-
+-def _rollback(conn):
+-    if conn is None:
+-        return
+-    try:
+-        conn.rollback()
+-    except psycopg2.Error:
+-        logger.warning("Could not roll back a failed worker transaction", exc_info=True)
+-
+-
+-def _finish_failed_job(job_id, message):
+-    conn = connect()
+-    try:
+-        cur = conn.cursor()
+-        cur.execute(
+-            """update ingestion_jobs
+-               set status='failed', loaded_rows=0, skipped_rows=0, message=%s,
+-                   error_report='[]'::jsonb, completed_at=now()
+-               where job_id=%s and status='processing'""",
+-            (message, job_id),
+-        )
+-        cur.execute(
+-            """select status, total_rows, loaded_rows, skipped_rows, rejected_rows,
+-                      returned_rows, message, error_report
+-               from ingestion_jobs where job_id=%s""",
+-            (job_id,),
+-        )
+-        row = cur.fetchone()
+-        conn.commit()
+-        if row is None:
+-            raise LookupError("job disappeared while recording worker failure: %s" % job_id)
+-        status, total, loaded, skipped, rejected, returned, final_message, issues = row
+-        return {
+-            "job_id": job_id,
+-            "status": status,
+-            "total": total,
+-            "loaded": loaded,
+-            "skipped": skipped,
+-            "rejected": rejected,
+-            "returned": returned,
+-            "issues": issues or [],
+-            "message": final_message,
+-        }
+-    finally:
+-        conn.close()
+-
+-
+-def _result_with_attempts(result, attempts):
+-    return dict(result, attempts=attempts)
+-
+-
+-def run_once(sleep=time.sleep):
+-    """Recover stale work, claim one job, and process it with temporary-only retries."""
+-    queue_conn = connect()
++def _give_up(job_id, why):
++    msg = "temporary problem, gave up after %d attempts (%s). Please upload the file again." % (config.WORKER_MAX_ATTEMPTS, why)
+     try:
+-        recover_stuck_jobs(queue_conn)
+-        job_id = take_next_job(queue_conn)
+-    finally:
+-        queue_conn.close()
+-
+-    if job_id is None:
+-        return None
+-
+-    last_error = None
+-    for attempt in range(1, config.WORKER_MAX_ATTEMPTS + 1):
++        c = connect()
++        c.cursor().execute("update ingestion_jobs set status='failed', message=%s, completed_at=now() where job_id=%s", (msg, job_id))
++        c.commit(); c.close()
++    except Exception:
++        pass                                   # database still down: the job stays 'processing' and is put back after the stuck-job limit
++    return dict(status="failed", job_id=job_id, loaded=0, skipped=0, issues=[], message=msg)
++
++def _fail_now(job_id, msg):
++    c = connect()
++    c.cursor().execute("update ingestion_jobs set status='failed', message=%s, completed_at=now() where job_id=%s", (msg, job_id))
++    c.commit(); c.close()
++
++def run_job(job_id, max_attempts=None, wait=None, sleep=time.sleep):
++    """Process one job with retries for temporary failures. Returns the pipeline result dict."""
++    max_attempts = max_attempts or config.WORKER_MAX_ATTEMPTS
++    wait = config.WORKER_RETRY_WAIT_SECONDS if wait is None else wait
++    why = ""
++    for attempt in range(1, max_attempts + 1):
+         conn = None
+         try:
+             conn = connect()
+             result = process_job(conn, job_id)
+-            if result.get("retryable"):
+-                last_error = result["message"]
+-                logger.warning(
+-                    "Temporary failure processing ingestion job %s (attempt %d/%d): %s",
+-                    job_id,
+-                    attempt,
+-                    config.WORKER_MAX_ATTEMPTS,
+-                    last_error,
+-                )
+-                if attempt < config.WORKER_MAX_ATTEMPTS:
+-                    sleep(config.WORKER_RETRY_WAIT_SECONDS * attempt)
+-                    continue
+-            else:
+-                return _result_with_attempts(result, attempt)
+-        except _TEMPORARY_FAILURES as exc:
+-            last_error = "%s: %s" % (type(exc).__name__, str(exc).splitlines()[0])
+-            _rollback(conn)
+-            logger.warning(
+-                "Temporary failure processing ingestion job %s (attempt %d/%d): %s",
+-                job_id,
+-                attempt,
+-                config.WORKER_MAX_ATTEMPTS,
+-                last_error,
+-            )
+-            if attempt < config.WORKER_MAX_ATTEMPTS:
+-                sleep(config.WORKER_RETRY_WAIT_SECONDS * attempt)
+-                continue
+-        except Exception as exc:
+-            _rollback(conn)
+-            logger.exception("Unexpected failure processing ingestion job %s", job_id)
+-            result = _finish_failed_job(
+-                job_id,
+-                "internal worker error: %s: %s"
+-                % (type(exc).__name__, str(exc).splitlines()[0] if str(exc) else ""),
+-            )
+-            return _result_with_attempts(result, attempt)
++            result["attempts"] = attempt
++            return result
++        except TEMPORARY as e:
++            why = "%s" % (str(e).splitlines()[0] if str(e) else type(e).__name__)
++            print("job %s attempt %d/%d: temporary failure: %s" % (job_id, attempt, max_attempts, why), flush=True)
++            if attempt < max_attempts:
++                sleep(wait * attempt)
++        except Exception as e:
++            _fail_now(job_id, "internal error: %s" % type(e).__name__)
++            return dict(status="failed", job_id=job_id, loaded=0, skipped=0, issues=[], message=str(e), attempts=attempt)
+         finally:
+             if conn is not None:
+-                conn.close()
+-
+-    result = _finish_failed_job(
+-        job_id,
+-        "gave up after %d attempts: %s" % (config.WORKER_MAX_ATTEMPTS, last_error),
+-    )
+-    return _result_with_attempts(result, config.WORKER_MAX_ATTEMPTS)
++                try: conn.close()
++                except Exception: pass
++    r = _give_up(job_id, why); r["attempts"] = max_attempts
++    return r
+ 
++def run_once(sleep=time.sleep):
++    """Take and process one job. Returns the result, or None when no job is pending."""
++    conn = connect()
++    try:
++        recover_stuck_jobs(conn)
++        job = take_next_job(conn)
++    finally:
++        conn.close()
++    return run_job(job, sleep=sleep) if job else None
+ 
+-def run_forever(sleep=time.sleep):
+-    """Poll continuously so the worker can be run as a separate process."""
++def run_forever(poll=None):
++    poll = config.WORKER_POLL_SECONDS if poll is None else poll
++    c = connect(); n = recover_stuck_jobs(c); c.close()
++    print("worker started; %d interrupted job(s) put back to pending" % n, flush=True)
+     while True:
+         try:
+-            result = run_once(sleep=sleep)
+-            if result is None:
+-                sleep(config.WORKER_POLL_SECONDS)
+-        except psycopg2.Error:
+-            logger.exception("Database error in ingestion worker loop")
+-            sleep(config.WORKER_POLL_SECONDS)
+-
++            r = run_once()
++        except TEMPORARY as e:                 # cannot even reach the database to look for work
++            print("database not reachable, waiting: %s" % str(e).splitlines()[0], flush=True)
++            r = None
++        if r:
++            print("job %s -> %s (loaded %s, bad rows %s, attempts %s)" % (r["job_id"], r["status"], r["loaded"], len(r["issues"]), r["attempts"]), flush=True)
++        else:
++            time.sleep(poll)
+ 
+ if __name__ == "__main__":
+-    logging.basicConfig(level=logging.INFO)
+-    run_forever()
++    if "--once" in sys.argv:
++        r = run_once()
++        print("no pending job" if r is None else {k: v for k, v in r.items() if k != "issues"})
++    else:
++        run_forever()
+=== backend/docs/CONTRACT.md
+diff --git "a/C:\\Users\\DELL\\AppData\\Local\\Temp\\p253\\backend__docs__CONTRACT.md" "b/D:\\ScaleUp-Project\\backend\\docs\\CONTRACT.md"
+index 7f1c6a4..c61e5e2 100644
+--- "a/C:\\Users\\DELL\\AppData\\Local\\Temp\\p253\\backend__docs__CONTRACT.md"
++++ "b/D:\\ScaleUp-Project\\backend\\docs\\CONTRACT.md"
+@@ -19,8 +19,6 @@ Errors have the form `{"detail": "<text>"}`; a 422 from input checks has `detail
+ 
+ Job `status` follows BR-12: `completed_with_warnings` only when at least one row was rejected; skipped duplicates and merged lines are explained in `message` and do not change the status. Values: `pending` (saved, waiting for the worker) -> `processing` -> `completed` / `completed_with_warnings` / `failed`. (`replaced` exists in the database for a later milestone.) `error_report` is a list of `{row, column, reason}` (max 1,000 entries; `rejected_rows` has the exact count). `message` is the plain-language note or failure reason. Rows skipped because they were already saved, and repeated lines merged, are only reported inside `message`.
+ 
+-Run the P2-51 worker as a separate process with `python -m app.worker` from `backend/`. It claims the oldest pending job in a transaction using `FOR UPDATE SKIP LOCKED`, then runs validation, cleaning/transformation and loading. Only temporary database/network failures are retried: at most three total attempts, waiting 2 seconds and then 4 seconds between retries. Structural CSV errors and files above the bad-row threshold fail without loading data. A processing job whose `started_at` is more than 15 minutes old is eligible to return to `pending` for recovery.
+-
+ Poll `GET /uploads/{job_id}` every 1 to 2 seconds until the status is `completed`, `completed_with_warnings` or `failed`.
+ 
+ Ticket wording note: ticket P2-51 says "queued / running / done" and `error_message`; the real names are `pending / processing / completed` and `message` + `error_report` (as in SRS FR-UP-04).
+=== backend/tests/test_feedback_rules.py
+diff --git "a/C:\\Users\\DELL\\AppData\\Local\\Temp\\p253\\backend__tests__test_feedback_rules.py" "b/D:\\ScaleUp-Project\\backend\\tests\\test_feedback_rules.py"
+index 20c7bd2..ce53053 100644
+--- "a/C:\\Users\\DELL\\AppData\\Local\\Temp\\p253\\backend__tests__test_feedback_rules.py"
++++ "b/D:\\ScaleUp-Project\\backend\\tests\\test_feedback_rules.py"
+@@ -1,137 +1,81 @@
++"""P2-53: one test per feedback text rule (F1 to F5) and the duplicate rule (F6).
++Pure unit tests: no database. The before/after pairs are the same ones in docs/FEEDBACK_RULES.md."""
+ import datetime as dt
+-
+ import pytest
+ from pydantic import ValidationError
++from app import schemas
+ 
+-from app.pipeline import process_job
+-from app.schemas import FeedbackRow
+-from app.transform import transform
+-from tests.helpers import count, new_job
+-
+-
+-def feedback(**overrides):
+-    row = {
+-        "date": "03/10/2026",
+-        "review_text": "A useful review",
+-    }
+-    row.update(overrides)
+-    return FeedbackRow.model_validate(row, context={"date_format": "DD/MM/YYYY"})
+-
+-
+-def feedback_hash(**overrides):
+-    row = feedback(**overrides)
+-    transformed, _, _ = transform("feedback", [(2, row)])
+-    return transformed[0]["hash"]
+-
+-
+-def test_f1_review_text_is_trimmed_whitespace_normalized_and_control_chars_removed():
+-    row = feedback(review_text=" \tGreat\x01   product!\n ")
+-
+-    assert row.review_text == "Great product!"
+-
+-
+-def test_f1_empty_review_text_is_rejected():
+-    with pytest.raises(ValidationError):
+-        feedback(review_text="   ")
+-
+-
+-def test_f1_review_text_over_10000_characters_is_rejected():
+-    with pytest.raises(ValidationError):
+-        feedback(review_text="x" * 10001)
+-
++CTX = {"date_format": "DD/MM/YYYY"}
+ 
+-@pytest.mark.parametrize("rating", [1, 2, 3, 4, 5])
+-def test_f2_valid_integer_ratings_are_accepted(rating):
+-    assert feedback(rating=str(rating)).rating == rating
++def row(**kw):
++    base = {"date": "03/10/2026", "review_text": "Good", "rating": "5"}
++    base.update(kw)
++    return schemas.FeedbackRow.model_validate(base, context=CTX)
+ 
++def error_text(**kw):
++    with pytest.raises(ValidationError) as e:
++        row(**kw)
++    return str(e.value)
+ 
+-def test_f2_integral_decimal_rating_is_accepted():
+-    assert feedback(rating="3.0").rating == 3
++# F1 review text: control characters out, spaces collapsed, trimmed; empty is refused
++@pytest.mark.parametrize("before,after", [("  Great   product!\n", "Great product!"), ("late\tdelivery", "late delivery"), ("ok\x00ay", "okay")])
++def test_f1_review_text_is_cleaned(before, after):
++    assert row(review_text=before).review_text == after
+ 
++def test_f1_empty_review_is_refused():
++    assert "empty" in error_text(review_text="   ")
+ 
+-@pytest.mark.parametrize("rating", ["2.5", "0", "6"])
+-def test_f2_fractional_or_out_of_range_rating_is_rejected(rating):
+-    with pytest.raises(ValidationError):
+-        feedback(rating=rating)
++def test_f1_review_over_10000_characters_is_refused():
++    assert "too long" in error_text(review_text="x" * 10001)
+ 
++# F2 rating: optional; whole number 1 to 5; "3.0" is 3; "2.5" and out-of-range values are refused
++@pytest.mark.parametrize("before,after", [("5", 5), ("3.0", 3), ("1", 1)])
++def test_f2_rating_accepted(before, after):
++    assert row(rating=before).rating == after
+ 
+-def test_f2_blank_rating_becomes_null():
+-    assert feedback(rating="").rating is None
++def test_f2_blank_rating_is_allowed():
++    assert row(rating="").rating is None
+ 
++@pytest.mark.parametrize("bad,why", [("2.5", "not a whole number"), ("9", "must be 1 to 5"), ("0", "must be 1 to 5")])
++def test_f2_rating_refused(bad, why):
++    assert why in error_text(rating=bad)
+ 
+-def test_f3_review_id_is_trimmed_and_blank_id_becomes_null():
+-    assert feedback(review_id="  R-001 ").review_id == "R-001"
+-    assert feedback(review_id="   ").review_id is None
++# F3 review id: optional, trimmed, max 100; blank means no id
++def test_f3_review_id_trimmed():
++    assert row(review_id="  R-001 ").review_id == "R-001"
+ 
++def test_f3_blank_review_id_is_none():
++    assert row(review_id="   ").review_id is None
+ 
+-def test_f3_review_id_over_100_characters_is_rejected():
+-    with pytest.raises(ValidationError):
+-        feedback(review_id="R" * 101)
++# F4 product name: optional, lowercase, same key as sales/inventory (C2)
++def test_f4_product_name_lowercased_and_trimmed():
++    assert row(product_name=" Blue Pen ").product_name == "blue pen"
+ 
++def test_f4_blank_product_name_is_none():
++    assert row(product_name="").product_name is None
+ 
+-def test_f4_product_name_is_trimmed_lowercase_and_optional():
+-    assert feedback(product_name=" Blue Pen ").product_name == "blue pen"
+-    assert feedback(product_name="   ").product_name is None
+-
+-
+-def test_f5_date_uses_configured_day_and_month_order():
+-    dd_mm = FeedbackRow.model_validate(
+-        {"date": "03/10/2026", "review_text": "Review"},
+-        context={"date_format": "DD/MM/YYYY"},
+-    )
+-    mm_dd = FeedbackRow.model_validate(
+-        {"date": "03/10/2026", "review_text": "Review"},
+-        context={"date_format": "MM/DD/YYYY"},
+-    )
+-
+-    assert dd_mm.date == dt.date(2026, 10, 3)
+-    assert mm_dd.date == dt.date(2026, 3, 10)
+-
+-
+-@pytest.mark.parametrize("date_format", ["DD/MM/YYYY", "MM/DD/YYYY"])
+-def test_f5_impossible_date_is_rejected(date_format):
+-    with pytest.raises(ValidationError):
+-        FeedbackRow.model_validate(
+-            {"date": "31/02/2026", "review_text": "Review"},
+-            context={"date_format": date_format},
+-        )
+-
+-
+-def test_f6_same_review_id_has_same_key_even_when_text_differs():
+-    assert feedback_hash(review_id="R-1", review_text="First") == feedback_hash(
+-        review_id="R-1", review_text="Different"
+-    )
+-
+-
+-def test_f6_different_review_ids_have_different_keys():
+-    assert feedback_hash(review_id="R-1") != feedback_hash(review_id="R-2")
+-
+-
+-def test_f6_without_id_same_date_and_cleaned_text_has_same_key():
+-    assert feedback_hash(review_text=" Great  product ") == feedback_hash(
+-        review_text="Great product"
+-    )
+-
+-
+-def test_f6_different_dates_or_cleaned_text_have_different_keys():
+-    base = feedback_hash(review_text="Same review")
+-    assert base != feedback_hash(date="04/10/2026", review_text="Same review")
+-    assert base != feedback_hash(review_text="Different review")
++# F5 date: same convention as the other uploads (C6)
++def test_f5_date_uses_business_format():
++    assert row(date="03/10/2026").date == dt.date(2026, 10, 3)
+ 
++# F6 duplicates: the real transform() decides the key (same as the prototype test in run_tests.py).
++from app.transform import transform
+ 
+-def test_f6_rating_does_not_change_duplicate_key():
+-    assert feedback_hash(rating="1") == feedback_hash(rating="5")
++def _hashes(*rows):
++    out, _, _ = transform("feedback", [(i + 2, r) for i, r in enumerate(rows)])
++    return [r["hash"] for r in out]
+ 
++def test_f6_same_review_id_is_one_review():
++    h = _hashes(row(review_id="R-1", review_text="a"), row(review_id="R-1", review_text="b"))
++    assert len(set(h)) == 1
+ 
+-def test_f6_reupload_skips_feedback_rows_by_row_hash(conn, biz):
+-    text = "Date,Review\n03/10/2026,Same review\n"
++def test_f6_no_id_same_date_and_text_is_one_review():
++    h = _hashes(row(review_text="Same"), row(review_text="  Same  "))
++    assert len(set(h)) == 1
+ 
+-    first = process_job(conn, new_job(conn, biz, "feedback", text))
+-    count_after_first_load = count(conn, "feedback", biz)
+-    second = process_job(conn, new_job(conn, biz, "feedback", text))
++def test_f6_same_text_on_another_date_is_kept():
++    h = _hashes(row(review_text="Same", date="01/11/2026"), row(review_text="Same", date="02/11/2026"))
++    assert len(set(h)) == 2
+ 
+-    assert first["loaded"] == 1
+-    assert count_after_first_load == 1
+-    assert second["loaded"] == 0
+-    assert second["skipped"] == 1
+-    assert count(conn, "feedback", biz) == count_after_first_load
++def test_f6_reupload_gives_the_same_keys():
++    assert _hashes(row(review_text="Good")) == _hashes(row(review_text="Good"))
+=== db/000_drop_all.down.sql
+diff --git "a/C:\\Users\\DELL\\AppData\\Local\\Temp\\p253\\db__000_drop_all.down.sql" "b/D:\\ScaleUp-Project\\db\\000_drop_all.down.sql"
+index 8995530..8eac34e 100644
+--- "a/C:\\Users\\DELL\\AppData\\Local\\Temp\\p253\\db__000_drop_all.down.sql"
++++ "b/D:\\ScaleUp-Project\\db\\000_drop_all.down.sql"
+@@ -1,9 +1,10 @@
+--- Down (P2-06): drops the P2-06 tables in dependency order. P2-07 extends this file for its tables.
++-- Down: drops every table in dependency order (P2-07 tables first, then P2-06).
++-- Indexes are dropped with their tables.
+ BEGIN;
+ DROP TABLE IF EXISTS rejected_rows;
+-DROP TABLE IF EXISTS column_mappings;
+ DROP TABLE IF EXISTS feedback;
+ DROP TABLE IF EXISTS expenses;
++DROP TABLE IF EXISTS column_mappings;
+ DROP TABLE IF EXISTS inventory;
+ DROP TABLE IF EXISTS sales;
+ DROP TABLE IF EXISTS products;
+=== db/001_create_core_tables.up.sql
+diff --git "a/C:\\Users\\DELL\\AppData\\Local\\Temp\\p253\\db__001_create_core_tables.up.sql" "b/D:\\ScaleUp-Project\\db\\001_create_core_tables.up.sql"
+index fe7cc3b..3ab44c5 100644
+--- "a/C:\\Users\\DELL\\AppData\\Local\\Temp\\p253\\db__001_create_core_tables.up.sql"
++++ "b/D:\\ScaleUp-Project\\db\\001_create_core_tables.up.sql"
+@@ -55,7 +55,8 @@ CREATE TABLE ingestion_jobs (
+     CONSTRAINT fk_ingestion_jobs_business_id FOREIGN KEY (business_id) REFERENCES businesses(business_id),
+     CONSTRAINT chk_jobs_upload_type CHECK (upload_type IN ('sales','inventory','expenses','feedback')),
+     CONSTRAINT chk_jobs_status CHECK (status IN ('pending','processing','completed','completed_with_warnings','failed','replaced')),
+-    CONSTRAINT chk_jobs_counts CHECK (total_rows >= 0 AND loaded_rows >= 0 AND rejected_rows >= 0 AND skipped_rows >= 0 AND returned_rows >= 0));
++    CONSTRAINT chk_jobs_counts CHECK (total_rows >= 0 AND loaded_rows >= 0 AND rejected_rows >= 0 AND skipped_rows >= 0 AND returned_rows >= 0)
++);
+ 
+ -- Built by the ETL from customer ids in sales
+ CREATE TABLE customers (
+=== db/003_create_indexes.up.sql
+diff --git "a/C:\\Users\\DELL\\AppData\\Local\\Temp\\p253\\db__003_create_indexes.up.sql" "b/D:\\ScaleUp-Project\\db\\003_create_indexes.up.sql"
+index 8984bbc..c94e8ad 100644
+--- "a/C:\\Users\\DELL\\AppData\\Local\\Temp\\p253\\db__003_create_indexes.up.sql"
++++ "b/D:\\ScaleUp-Project\\db\\003_create_indexes.up.sql"
+@@ -1,4 +1,4 @@
+--- 003: indexes for P2-06 and P2-07 tables.
++-- 003 (P2-06 part): indexes for the P2-06 tables. P2-07 appends its own indexes (expenses, feedback, rejected_rows).
+ BEGIN;
+ CREATE INDEX idx_jobs_business_hash ON ingestion_jobs (business_id, file_hash);
+ CREATE INDEX idx_customers_job ON customers (job_id);
+@@ -8,11 +8,4 @@ CREATE INDEX idx_sales_product ON sales (product_id);
+ CREATE INDEX idx_sales_customer ON sales (customer_id);
+ CREATE INDEX idx_sales_job ON sales (job_id);
+ CREATE INDEX idx_inventory_job ON inventory (job_id);
+-CREATE INDEX idx_expenses_business_date ON expenses (business_id, expense_date);
+-CREATE INDEX idx_expenses_business_category_date ON expenses (business_id, category, expense_date);
+-CREATE INDEX idx_expenses_business_job ON expenses (business_id, job_id);
+-CREATE INDEX idx_feedback_business_date ON feedback (business_id, feedback_date);
+-CREATE INDEX idx_feedback_business_product ON feedback (business_id, product_id);
+-CREATE INDEX idx_feedback_business_job ON feedback (business_id, job_id);
+-CREATE INDEX idx_rejected_rows_business_job_row ON rejected_rows (business_id, job_id, row_number);
+ COMMIT;
