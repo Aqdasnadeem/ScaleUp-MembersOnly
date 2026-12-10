@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScaleUp | Software Requirements Specification v1.0</title>
+  <style>
+    :root {
+      --navy: #102a43;
+      --blue: #176b87;
+      --teal: #18a0a6;
+      --ink: #243746;
+      --muted: #627d8b;
+      --line: #cbd8df;
+      --pale: #edf5f7;
+      --paper: #fff;
+      --warn: #fff5df;
+    }
+    * { box-sizing: border-box; }
+    html { background: #e8eef1; color: var(--ink); font: 10pt/1.48 "Segoe UI", Arial, sans-serif; }
+    body { width: 210mm; margin: 18px auto; padding: 18mm 17mm 19mm; background: var(--paper); box-shadow: 0 3px 20px #17324d22; }
+    h1, h2, h3, h4 { color: var(--navy); line-height: 1.2; page-break-after: avoid; }
+    h1 { font-size: 30pt; letter-spacing: -.5pt; margin: 0 0 8mm; }
+    h2 { font-size: 18pt; border-bottom: 2px solid var(--teal); padding-bottom: 2mm; margin: 0 0 5mm; }
+    h3 { font-size: 12.5pt; margin: 6mm 0 2mm; }
+    h4 { font-size: 10pt; margin: 4mm 0 1.5mm; }
+    p { margin: 0 0 2.8mm; }
+    ul, ol { margin: 1mm 0 3mm; padding-left: 6mm; }
+    li { margin: 0 0 1mm; }
+    a { color: var(--blue); text-decoration: none; }
+    .cover { min-height: 248mm; display: flex; flex-direction: column; justify-content: space-between; page-break-after: always; }
+    .brand { color: var(--blue); font-size: 12pt; font-weight: 700; letter-spacing: 2pt; text-transform: uppercase; }
+    .cover-mark { width: 22mm; height: 2mm; background: var(--teal); margin: 17mm 0 12mm; }
+    .cover-subtitle { color: var(--blue); font-size: 15pt; font-weight: 600; margin-bottom: 6mm; }
+    .cover-meta { border-collapse: collapse; width: 100%; max-width: 130mm; margin-top: 15mm; }
+    .cover-meta td { padding: 2.2mm 3mm; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .cover-meta td:first-child { width: 42mm; color: var(--muted); font-weight: 600; }
+    .cover-note { color: var(--muted); font-size: 8.5pt; max-width: 150mm; border-top: 1px solid var(--line); padding-top: 4mm; }
+    .running { color: var(--muted); font-size: 8pt; border-top: 1px solid var(--line); margin-top: 10mm; padding-top: 2mm; }
+    .section { margin-bottom: 10mm; }
+    .new-page { page-break-before: auto; break-before: auto; }
+    .lead { font-size: 11pt; color: var(--navy); }
+    .callout { padding: 3mm 4mm; background: var(--pale); border-left: 3px solid var(--teal); margin: 3mm 0 4mm; }
+    .warning { background: var(--warn); border-left-color: #d39219; }
+    .small { font-size: 8.5pt; color: var(--muted); }
+    .muted { color: var(--muted); }
+    .toc { columns: 2; column-gap: 12mm; margin: 3mm 0 7mm; }
+    .toc li { break-inside: avoid; margin-bottom: 2mm; }
+    table { width: 100%; border-collapse: collapse; margin: 2mm 0 5mm; font-size: 8.35pt; line-height: 1.34; }
+    thead { display: table-header-group; }
+    tr { page-break-inside: avoid; }
+    th { text-align: left; background: var(--navy); color: white; font-weight: 650; }
+    th, td { padding: 2mm 2.2mm; border: 1px solid var(--line); vertical-align: top; }
+    tbody tr:nth-child(even) { background: #f5f8f9; }
+    .req-id { color: var(--blue); font-weight: 700; white-space: nowrap; }
+    .priority { white-space: nowrap; font-weight: 650; }
+    .diagram { border: 1px solid var(--line); background: #f7fafb; padding: 4mm; margin: 3mm 0; }
+    .flow { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2mm; color: var(--navy); font-size: 8.5pt; }
+    .flow span { border: 1px solid #9db8c4; border-radius: 2mm; padding: 2mm 2.5mm; background: white; text-align: center; }
+    .flow b { color: var(--teal); font-size: 13pt; }
+    .matrix td:nth-child(1) { white-space: nowrap; font-weight: 650; }
+    .revision td:first-child { white-space: nowrap; }
+    footer { display: none; }
+    @page { size: A4; margin: 16mm 16mm 17mm; }
+    @media print {
+      html { background: white; font-size: 9.5pt; }
+      body { width: auto; margin: 0; padding: 0; box-shadow: none; }
+      .cover { min-height: 264mm; }
+      a { color: inherit; }
+      .section { margin-bottom: 7mm; }
+      h2 { break-after: avoid; }
+      table { font-size: 7.7pt; }
+      th, td { padding: 1.5mm 1.7mm; }
+      .no-print { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="cover">
+    <div>
+      <div class="brand">ScaleUp</div>
+      <div class="cover-mark"></div>
+      <div class="cover-subtitle">Software Requirements Specification</div>
+      <h1>ScaleUp</h1>
+      <p class="lead">Business data intelligence for small and medium-sized enterprises</p>
+      <table class="cover-meta">
+        <tr><td>Document ID</td><td>SG-SRS-001</td></tr>
+        <tr><td>Version</td><td>1.0</td></tr>
+        <tr><td>Document date</td><td>Friday, 6 November 2026</td></tr>
+        <tr><td>Project phase</td><td>FYP-1</td></tr>
+        <tr><td>Prepared for</td><td>ScaleUp project team and advisor</td></tr>
+        <tr><td>Suggested reviewer</td><td>Chandni</td></tr>
+        <tr><td>Status</td><td>Baseline for review; requirements are not a claim of completed implementation or testing</td></tr>
+      </table>
+    </div>
+    <p class="cover-note">This specification is based on the FYP-1 milestone and ticket scope available in the project repositories and on the checked-in backend documentation. The original FYP-1 proposal and the referenced CivicFix sample were not present in the inspected repository or local project folders; see Section 10 for unresolved source material and scope reconciliation.</p>
+  </header>
+
+  <section class="section">
+    <h2>Document control</h2>
+    <h3>Revision history</h3>
+    <table class="revision">
+      <thead><tr><th>Version</th><th>Date</th><th>Author / owner</th><th>Change</th><th>Review status</th></tr></thead>
+      <tbody>
+        <tr><td>1.0</td><td>6 Nov 2026</td><td>ScaleUp project team</td><td>Initial SRS baseline for FYP-1; functional requirements, quality targets, access control, traceability and assumptions consolidated from project scope records.</td><td>Suggested reviewer: Chandni; review not evidenced as complete.</td></tr>
+      </tbody>
+    </table>
+    <h3>Contents</h3>
+    <ol class="toc">
+      <li><a href="#intro">Introduction</a></li>
+      <li><a href="#overall">Overall description</a></li>
+      <li><a href="#interfaces">System interfaces and workflow</a></li>
+      <li><a href="#functional">Functional requirements</a></li>
+      <li><a href="#nfr">Non-functional requirements</a></li>
+      <li><a href="#data">Data requirements and business rules</a></li>
+      <li><a href="#access">Access control matrix</a></li>
+      <li><a href="#trace">Traceability matrix and ownership</a></li>
+      <li><a href="#acceptance">Verification and acceptance</a></li>
+      <li><a href="#open">Open information and references</a></li>
+    </ol>
+  </section>
+
+  <section class="section new-page" id="intro">
+    <h2>1. Introduction</h2>
+    <h3>1.1 Purpose</h3>
+    <p>This Software Requirements Specification (SRS) establishes the FYP-1 requirements for ScaleUp, a business data assistant for a single-location small or medium-sized business. It defines the system boundary, user class, functional behavior, quality targets, business rules and a traceable delivery plan. It is intended to align implementation, review and evaluation; it does not assert that a requirement has already been implemented or verified.</p>
+    <h3>1.2 Project scope</h3>
+    <p>FYP-1 scope, as represented in the project’s M2–M8 milestones and FYP-1-labelled issues, covers a web application and REST API; business-user authentication and tenant-scoped data access; CSV upload, validation, cleaning and loading for sales, inventory, expenses and feedback; analytics and anomaly detection; feedback sentiment/topics and semantic retrieval; a tool-using question-answering agent with evidence; and supporting documentation, testing, demonstration and deployment work.</p>
+    <p>FYP-1 supports one business location. Business data are isolated by the authenticated business identity. The system reports gross sales revenue; returns are tracked separately and are not subtracted from gross revenue.</p>
+    <div class="callout warning"><strong>Scope source:</strong> The original proposal and its approval record were not available in this checkout. Requirements below use the explicit FYP-1 scope fields, assignees and M2–M8 milestone assignments in the backend and frontend issue trackers. The README’s “Planned for FYP-2” wording for pgvector, LangGraph and Gemini conflicts with M5/M6 milestone tickets for those features; this SRS follows the explicit issue milestones and flags the conflict for advisor confirmation.</div>
+    <h3>1.3 Intended audience</h3>
+    <p>Project team members, project advisor, requirements/design reviewers, implementers, testers and evaluators. The suggested reviewer is Chandni.</p>
+    <h3>1.4 Definitions and abbreviations</h3>
+    <table>
+      <thead><tr><th>Term</th><th>Meaning in this SRS</th></tr></thead>
+      <tbody>
+        <tr><td>Business User</td><td>The single FYP-1 application role for an SME owner or staff member, scoped to one business.</td></tr>
+        <tr><td>Visitor</td><td>A person without a valid authenticated session.</td></tr>
+        <tr><td>CSV</td><td>Comma-separated values; upload delimiters supported by cleaning rules may also include semicolon, tab or pipe.</td></tr>
+        <tr><td>ETL</td><td>Extract, transform and load pipeline for uploaded business datasets.</td></tr>
+        <tr><td>JWT</td><td>JSON Web Token used to carry the authenticated user/business identity.</td></tr>
+        <tr><td>RAG</td><td>Retrieval-augmented generation; retrieval of feedback evidence for an agent response.</td></tr>
+        <tr><td>M2–M8</td><td>Project roadmap milestones: mockups; foundation/import; analytics/anomalies; feedback/search; agent/APIs; evaluation/deployment; and scope declaration.</td></tr>
+        <tr><td>FR / NFR</td><td>Functional requirement / non-functional requirement.</td></tr>
+      </tbody>
+    </table>
+    <h3>1.5 Requirement conventions</h3>
+    <p>Each requirement has a unique ID, priority and planned milestone. <strong>Must</strong> denotes a scope item committed in an FYP-1 ticket or milestone; <strong>Should</strong> denotes a supporting deliverable or quality target that remains in FYP-1 scope but is not a core runtime feature. Phase denotes the milestone recorded for the source ticket. “Pending validation” means no test or benchmark result was supplied as evidence.</p>
+  </section>
+
+  <section class="section new-page" id="overall">
+    <h2>2. Overall description</h2>
+    <h3>2.1 Product perspective</h3>
+    <p>ScaleUp is a client/server web application. A browser-based frontend communicates with a FastAPI REST backend. The backend authenticates a Business User, accepts business CSV uploads, records import jobs, validates and transforms rows, writes business-scoped data to PostgreSQL, and serves analytics and AI-assisted evidence responses. A background worker processes ingestion jobs. A hosted deployment is a later FYP-1 delivery milestone, not a claim of current deployment.</p>
+    <div class="diagram">
+      <div class="flow">
+        <span>Business User<br>web interface</span><b>→</b>
+        <span>REST API<br>JWT business scope</span><b>→</b>
+        <span>PostgreSQL<br>business-owned records</span>
+        <span>CSV file</span><b>→</b>
+        <span>Upload job</span><b>→</b>
+        <span>Worker<br>validate → clean → load</span><b>→</b>
+        <span>Analytics, feedback retrieval<br>and agent evidence</span>
+      </div>
+      <p class="small" style="margin-top:3mm">Logical overview from the project README, API contract, schema and scoped milestone tickets. The AI and vector components are planned for M5/M6; their implementation or deployment is not asserted here.</p>
+    </div>
+    <h3>2.2 System overview</h3>
+    <ul>
+      <li><strong>Access:</strong> business-user sign-up/login and a signed session token; the business identifier is derived from the verified token, not trusted from a client-supplied business ID.</li>
+      <li><strong>Import:</strong> upload a sales, inventory, expenses or feedback CSV; preview/map columns; inspect job status and row-level results.</li>
+      <li><strong>Processing:</strong> validate structure and row values, apply documented cleaning/transformation, separately count returns, and load accepted rows without duplicate re-uploads.</li>
+      <li><strong>Insights:</strong> view sales KPIs/trends and product ranking; inventory alerts/history; expense totals and unusual increases; anomaly evidence; sentiment/topic summaries; and semantic feedback evidence.</li>
+      <li><strong>Question answering:</strong> ask a business question; the planned agent selects approved data tools, records its steps, and returns evidence and answer history.</li>
+      <li><strong>Supporting delivery:</strong> API documentation, diagrams, reports, tests, evaluation, deployment and FYP-1 scope declaration are tracked project deliverables.</li>
+    </ul>
+    <h3>2.3 User classes and characteristics</h3>
+    <table>
+      <thead><tr><th>User class</th><th>Characteristics and permitted use</th></tr></thead>
+      <tbody>
+        <tr><td>Business User</td><td>SME owner or staff member who signs in, uploads their business datasets and views their own business’s reports, analytics and agent responses. FYP-1 has one role; no role-management hierarchy is specified.</td></tr>
+        <tr><td>Unauthenticated Visitor</td><td>Has no valid session. May reach public authentication entry points only; must not read protected business data or another business’s data.</td></tr>
+      </tbody>
+    </table>
+    <h3>2.4 Operating environment</h3>
+    <p>Browser frontend; FastAPI REST API; Python background worker; PostgreSQL 16. The project README specifies a planned hosted arrangement using Render or Railway for API/worker and Supabase only as hosted PostgreSQL. FYP-1 scope tickets also call for a Vercel frontend and object storage for deployed CSVs. Exact production URLs, supported browser versions, hosting regions and service-level guarantees were not supplied.</p>
+    <h3>2.5 Assumptions and dependencies</h3>
+    <ol>
+      <li><strong>One location per business.</strong> Multi-location and per-location reporting are not part of FYP-1.</li>
+      <li><strong>One cost applies to past periods too.</strong> Product cost is stored as one current business/product value; historical cost changes are not represented. Historical margin can therefore use a later/current cost and is a known limitation. Missing cost must produce “N/A”, not zero margin.</li>
+      <li><strong>Revenue means gross revenue; returns are counted separately.</strong> Negative-quantity return lines are tallied separately and not loaded as positive sales or deducted from gross revenue.</li>
+      <li>Businesses map to one business identity; all business-owned records carry a business identifier and access is scoped using the verified token.</li>
+      <li>CSV date interpretation uses the business’s configured DD/MM/YYYY or MM/DD/YYYY format; ISO YYYY-MM-DD is accepted. The date window is 2000-01-01 through today in Asia/Karachi time.</li>
+      <li>Deployment, AI provider credentials and object storage are environment dependencies. No secrets are included in source control.</li>
+    </ol>
+    <h3>2.6 Constraints</h3>
+    <ul>
+      <li>Only the Business User role is in the FYP-1 schema and access model. <strong>Admin is NOT part of FYP-1.</strong></li>
+      <li>Uploads are CSV only and are limited to 50 MB per file by the scoped API/UI criteria.</li>
+      <li>Dataset types are sales, inventory, expenses and feedback. The system does not convert currency; currency is stored per business.</li>
+      <li>More than 20% invalid non-return rows fails an import with no data saved; returns are excluded from the invalid-row ratio.</li>
+      <li>AI/vector features are scoped to M5/M6 by issue milestones; the README’s FYP-2 note must be reconciled with the advisor before scope sign-off.</li>
+      <li>Free hosted database plans may pause while idle. Availability and uptime targets are not specified.</li>
+    </ul>
+    <h3>2.7 Out of scope / future work</h3>
+    <ul>
+      <li><strong>Admin is NOT part of FYP-1.</strong> No Admin user, role, dashboard or Admin permissions are specified. Reconsider only as an explicitly approved future-phase change.</li>
+      <li>Multi-location support; cross-source advanced business reasoning; advanced investigation and prioritised recommendations; enhanced BI/recommendation views; final deployment refinement and other FYP-2 backlog tickets.</li>
+      <li>Historical product-cost ledger, currency conversion, and permission levels beyond the single Business User role.</li>
+      <li>Features not traceable to an FYP-1 issue or milestone are not added by this specification.</li>
+    </ul>
+  </section>
+
+  <section class="section new-page" id="interfaces">
+    <h2>3. System interfaces and workflow</h2>
+    <h3>3.1 User interface</h3>
+    <p>The web UI includes login, dashboard shell and empty states, CSV upload/progress/results, sales KPI/trend and product-ranking views, inventory alert/history views, expense category/drill-down, anomaly list/evidence, feedback insight views and an ask-a-question view with evidence and history. M2 mockups are design deliverables; M3 onward screens must connect to real endpoints as specified by their issues.</p>
+    <h3>3.2 Software interfaces</h3>
+    <table>
+      <thead><tr><th>Interface</th><th>Requirement / source convention</th></tr></thead>
+      <tbody>
+        <tr><td>Frontend to backend</td><td>JSON REST calls; multipart requests for CSV files. OpenAPI documentation is a scoped M6 deliverable.</td></tr>
+        <tr><td>Authentication</td><td>Bearer JWT; token carries business identity; the API verifies it and scopes queries. Signup and login are public entry points; protected business data calls require a valid token.</td></tr>
+        <tr><td>Database</td><td>PostgreSQL 16; tables include businesses, users, ingestion_jobs, customers, products, sales, inventory, expenses, feedback, column_mappings and rejected_rows.</td></tr>
+        <tr><td>Worker</td><td>Processes pending import jobs in validation → cleaning → load order and records a final job state.</td></tr>
+        <tr><td>AI / retrieval provider</td><td>Gemini tool calling, LangGraph and pgvector are named by M5/M6 issue scope. Provider/model versions and production configuration are not specified.</td></tr>
+      </tbody>
+    </table>
+    <h3>3.3 Import workflow</h3>
+    <div class="diagram">
+      <div class="flow">
+        <span>Select CSV and dataset type</span><b>→</b><span>Preview/map columns</span><b>→</b>
+        <span>Submit upload<br>create pending job</span><b>→</b><span>Worker validates</span><b>→</b>
+        <span>Structural error or<br>&gt;20% bad rows?</span><b>→</b><span>Fail, save nothing<br>or clean/load valid rows</span><b>→</b>
+        <span>Final status and<br>row-level report</span>
+      </div>
+      <p class="small" style="margin-top:3mm">Business workflow follows the import API contract and P2-11–P2-14/P2-51 criteria. Returns are counted separately from bad rows. A temporary failure may be retried up to three times; a retry must not duplicate records.</p>
+    </div>
+  </section>
+
+  <section class="section new-page" id="functional">
+    <h2>4. Functional requirements</h2>
+    <p class="small">Each row is a requirement, not a status report. Priorities and phases are assigned from the FYP-1 ticket commitments and milestone records. M2 items are clickable prototype/design scope; they do not imply production backend behavior in M2.</p>
+    <table>
+      <thead><tr><th>ID</th><th>Requirement description</th><th>Priority</th><th>Phase</th></tr></thead>
+      <tbody>
+        <tr><td class="req-id">FR-PROT-01</td><td>Provide a clickable dashboard mockup with KPI cards, sales/inventory/expense charts, an alerts panel, and empty and populated states.</td><td class="priority">Should</td><td>M2 – Meeting 2</td></tr>
+        <tr><td class="req-id">FR-PROT-02</td><td>Provide a clickable data-upload mockup that supports choosing a CSV, selecting a dataset type, mapping columns, showing validation errors and displaying progress/result states.</td><td class="priority">Should</td><td>M2 – Meeting 2</td></tr>
+        <tr><td class="req-id">FR-PROT-03</td><td>Provide a clickable question-answer mockup with a question box, answer/evidence presentation, history, loading and failure states.</td><td class="priority">Should</td><td>M2 – Meeting 2</td></tr>
+        <tr><td class="req-id">FR-PROT-04</td><td>Provide a clickable insights/alerts/recommendations mockup with anomaly list/detail and evidence-linked alert presentation. This is a mockup, not an additional recommendation-engine scope item.</td><td class="priority">Should</td><td>M2 – Meeting 2</td></tr>
+        <tr><td class="req-id">FR-AUTH-01</td><td>Allow a Business User to create an account with business name, email and password; reject duplicate email and invalid signup input. Account credentials shall be stored as a password hash, not plaintext.</td><td class="priority">Must</td><td>M3 – Meeting 3</td></tr>
+        <tr><td class="req-id">FR-AUTH-02</td><td>Allow a Business User to log in and obtain a bearer token carrying the authenticated business identity. Invalid credentials shall return a generic authentication error; the UI shall route logged-out users to login and authenticated users to the dashboard.</td><td class="priority">Must</td><td>M3 – Meeting 3</td></tr>
+        <tr><td class="req-id">FR-UI-01</td><td>Provide the authenticated Next.js app shell/dashboard layout, navigation and genuine empty-data state, connected to the API rather than fabricated values.</td><td class="priority">Must</td><td>M3 – Meeting 3</td></tr>
+        <tr><td class="req-id">FR-DATA-01</td><td>Persist business and user accounts, import jobs, customers, products, sales and inventory, with business ownership and the documented key/constraint rules.</td><td class="priority">Must</td><td>M3 – Meeting 3</td></tr>
+        <tr><td class="req-id">FR-DATA-02</td><td>Persist expenses, feedback, saved column mappings and rejected-row details, associated with the owning business and import job.</td><td class="priority">Must</td><td>M3 – Meeting 3</td></tr>
+        <tr><td class="req-id">FR-UI-02</td><td>Let a signed-in user select a CSV and one of the four dataset types, display progress/result and job state, and reject non-CSV files and files over 50 MB.</td><td class="priority">Must</td><td>M3 – Meeting 3</td></tr>
+        <tr><td class="req-id">FR-UP-01</td><td>Accept a supported CSV upload for the authenticated business, create an import job and return its job identifier. The upload endpoint target is a response within one second after the file has been received.</td><td class="priority">Must</td><td>M3 – Meeting 3</td></tr>
+        <tr><td class="req-id">FR-UP-02</td><td>Provide upload preview/column suggestions and allow a usable column mapping for sales, inventory, expenses or feedback before processing; retain a business-specific mapping where configured.</td><td class="priority">Must</td><td>M3 – Meeting 3</td></tr>
+        <tr><td class="req-id">FR-UP-03</td><td>Return an authenticated user’s import status and row counts (loaded, skipped, rejected and returned) and details, including row/column/reason validation results. A job owned by another business shall not be disclosed.</td><td class="priority">Must</td><td>M3 – Meeting 3</td></tr>
+        <tr><td class="req-id">FR-ETL-01</td><td>Validate required columns and row types; report incorrect headers and invalid rows by row, column and reason while retaining valid rows when the file is within the allowed rejection limit. Reject structural errors and fail without saving when more than 20% of non-return rows are invalid.</td><td class="priority">Must</td><td>M3 – Meeting 3</td></tr>
+        <tr><td class="req-id">FR-ETL-02</td><td>Apply documented cleaning rules for text, numbers, currency strings, whole numbers, nulls, dates, file encodings/delimiters, repeated sales lines, inventory duplicates and expense duplicates. Preserve configured date interpretation and report return-line count and value separately from gross revenue.</td><td class="priority">Must</td><td>M3 – Meeting 3</td></tr>
+        <tr><td class="req-id">FR-ETL-03</td><td>Load cleaned rows transactionally; re-uploading the same file shall not duplicate records. A differing later product cost shall not overwrite the saved cost and shall be reported as a warning.</td><td class="priority">Must</td><td>M3 – Meeting 3</td></tr>
+        <tr><td class="req-id">FR-ETL-04</td><td>Process pending jobs in validate → clean → load order and set pending/processing/final status. Retry only temporary failures, at most three times; retries must not duplicate rows. Structural errors or excessive invalid rows fail without saving; partial valid-row loads within the threshold complete with warnings.</td><td class="priority">Must</td><td>M3 – Meeting 3</td></tr>
+        <tr><td class="req-id">FR-ETL-05</td><td>Apply the separately documented customer-feedback text cleaning rules; handle empty and duplicate review rows and identify duplicates using the row hash rule.</td><td class="priority">Must</td><td>M3 – Meeting 3</td></tr>
+        <tr><td class="req-id">FR-SALES-01</td><td>Provide sales revenue, order count and average order value with daily/monthly trend and from/to date filtering. Revenue shall be labelled and calculated as gross revenue; returned sales are counted separately.</td><td class="priority">Must</td><td>M4 – Meeting 4</td></tr>
+        <tr><td class="req-id">FR-SALES-02</td><td>Rank top and bottom products by revenue and margin, support period comparison and present margin as N/A when cost is absent.</td><td class="priority">Must</td><td>M4 – Meeting 4</td></tr>
+        <tr><td class="req-id">FR-INV-01</td><td>Provide inventory alerts for products below the configured low-stock threshold and products at zero stock; identify the product in each alert.</td><td class="priority">Must</td><td>M4 – Meeting 4</td></tr>
+        <tr><td class="req-id">FR-INV-02</td><td>Provide inventory change history as a per-product stock movement view.</td><td class="priority">Must</td><td>M4 – Meeting 4</td></tr>
+        <tr><td class="req-id">FR-EXP-01</td><td>Provide expense totals by category, month-over-month change, category drill-down and the underlying expense entries.</td><td class="priority">Must</td><td>M4 – Meeting 4</td></tr>
+        <tr><td class="req-id">FR-EXP-02</td><td>Flag an unusual expense increase relative to the prior month and make the result available to the user.</td><td class="priority">Must</td><td>M4 – Meeting 4</td></tr>
+        <tr><td class="req-id">FR-ANOM-01</td><td>Run a scheduled anomaly-detection job over unusual sales, stock or expense patterns; document its method/parameters, save results and provide a type-filterable anomaly list with evidence for the UI.</td><td class="priority">Must</td><td>M4 – Meeting 4</td></tr>
+        <tr><td class="req-id">FR-FEED-01</td><td>Classify feedback sentiment as positive, neutral or negative; store the result per feedback row and report evaluation on 100 hand-labelled samples.</td><td class="priority">Must</td><td>M5 – Meeting 5</td></tr>
+        <tr><td class="req-id">FR-FEED-02</td><td>Identify readable feedback topics (examples in scope include delivery, price and quality) and provide topic counts and the feedback rows for a selected topic.</td><td class="priority">Must</td><td>M5 – Meeting 5</td></tr>
+        <tr><td class="req-id">FR-RAG-01</td><td>Create sentence-transformer embeddings for feedback rows and store them in the vector column/index specified by the M5 scope.</td><td class="priority">Must</td><td>M5 – Meeting 5</td></tr>
+        <tr><td class="req-id">FR-RAG-02</td><td>Provide semantic feedback retrieval scoped to the authenticated business and return relevant feedback evidence for the agent to use.</td><td class="priority">Must</td><td>M5 – Meeting 5</td></tr>
+        <tr><td class="req-id">FR-AGENT-01</td><td>Accept a business question through the agent endpoint, use LangGraph orchestration and Gemini tool calling, enforce a maximum step count, log each step, and return the answer, steps and evidence.</td><td class="priority">Must</td><td>M6 – Meeting 6</td></tr>
+        <tr><td class="req-id">FR-AGENT-02</td><td>Provide agent tools for sales/inventory, expenses/anomalies and feedback retrieval. Tools shall use authenticated business scope, shall not execute free-form SQL generated by the language model, and shall cite the feedback rows used as evidence.</td><td class="priority">Must</td><td>M6 – Meeting 6</td></tr>
+        <tr><td class="req-id">FR-AGENT-03</td><td>Store question, tool calls, evidence and answer; expose history only to the same authenticated business/user context.</td><td class="priority">Must</td><td>M6 – Meeting 6</td></tr>
+        <tr><td class="req-id">FR-API-01</td><td>Document the frontend, analytics, NLP and agent REST endpoints in OpenAPI; protect endpoints requiring authentication and provide an automated test for each endpoint.</td><td class="priority">Must</td><td>M6 – Meeting 6</td></tr>
+        <tr><td class="req-id">FR-DOC-01</td><td>Deliver/update project architecture and analysis diagrams: architecture, use case, DFD levels 0/1, ERD, class, sequence and activity diagrams. Diagrams must distinguish implemented and planned steps where required by their tickets.</td><td class="priority">Should</td><td>M2–M7, per source issue</td></tr>
+        <tr><td class="req-id">FR-DOC-02</td><td>Deliver report Chapter 1 (introduction), Chapter 2 (literature review with at least eight cited related systems/papers and comparison/gap), Chapter 3 (analysis diagrams and explanations), and compile the FYP-1 report soft copy.</td><td class="priority">Should</td><td>M6–M7</td></tr>
+        <tr><td class="req-id">FR-DOC-03</td><td>Maintain the SRS as version 1.0 with a document date, revision history, traceable requirements and review status.</td><td class="priority">Should</td><td>M3 – Meeting 3</td></tr>
+        <tr><td class="req-id">FR-TEST-01</td><td>Provide automated unit/integration tests for ETL and analytics, run the suite in CI on each push and report coverage.</td><td class="priority">Must</td><td>M7 – Meeting 7</td></tr>
+        <tr><td class="req-id">FR-EVAL-01</td><td>Evaluate 30 business questions against expected answers and report each result as pass/fail with a reason. No minimum accuracy threshold is specified in the source ticket.</td><td class="priority">Must</td><td>M7 – Meeting 7</td></tr>
+        <tr><td class="req-id">FR-OPS-01</td><td>Deploy the API and worker for the public demo with secrets held outside the repository; use Supabase only as hosted PostgreSQL, run the repository migrations, route data access through FastAPI and store deployed CSVs in object storage.</td><td class="priority">Must</td><td>M7 – Meeting 7</td></tr>
+        <tr><td class="req-id">FR-OPS-02</td><td>Deploy the frontend on Vercel, connect it to the deployed API, and conduct a usability check with at least three people outside the project group; record findings and mark each fixed or deferred.</td><td class="priority">Must</td><td>M7 – Meeting 7</td></tr>
+        <tr><td class="req-id">FR-GOV-01</td><td>Run the end-to-end FYP-1 demonstration and verify each in-scope ticket against the advisor’s checklist; record demo evidence, open bugs and an advisor-agreed scope completion percentage.</td><td class="priority">Should</td><td>M7–M8</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="section new-page" id="nfr">
+    <h2>5. Non-functional requirements</h2>
+    <p>Targets below are drawn from project issue criteria or checked-in contracts. A target is not a measured result. The repository did not provide a complete benchmark report for any performance target, nor a system test report establishing security or overall functional acceptance.</p>
+    <table>
+      <thead><tr><th>ID</th><th>Quality attribute / measurable requirement</th><th>Verification method</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td class="req-id">NFR-SCAL-01</td><td><strong>Target:</strong> bulk-load 10,000 data rows in less than 30 seconds. This is a target from the P2-14 acceptance criteria, not a measured benchmark. A result may be labelled “measured” only if its report includes all five: input file size, number of rows, processing time, memory usage and machine specifications.</td><td>Run a repeatable 10,000-row import; capture file size, row count, wall-clock processing time, peak memory and CPU/RAM/OS/DB machine specifications. Record the test environment and result for each run.</td><td><strong>Pending validation.</strong> No benchmark report with all five fields was found.</td></tr>
+        <tr><td class="req-id">NFR-PERF-01</td><td><strong>Target:</strong> upload endpoint responds in under 1 second, measured from completion of file receipt to response, per P2-11 criteria.</td><td>Automated/API timing test over representative valid uploads, starting the timer only after upload bytes have been received; retain test output and machine details.</td><td>Target; no timing evidence supplied.</td></tr>
+        <tr><td class="req-id">NFR-PERF-02</td><td><strong>Target:</strong> semantic search returns in under 1 second for 10,000 rows, per P2-34 criteria.</td><td>Seed 10,000 business-scoped feedback rows, run the documented query, record elapsed time and verify the query plan uses the vector index.</td><td>Target; no benchmark evidence supplied.</td></tr>
+        <tr><td class="req-id">NFR-CAP-01</td><td>CSV upload size shall not exceed 50 MB; an oversized upload is rejected.</td><td>Boundary test at 50 MB and just over 50 MB through UI and API; verify acceptance/rejection behavior and response.</td><td>Scoped numeric requirement; implementation evidence not supplied here.</td></tr>
+        <tr><td class="req-id">NFR-DATA-01</td><td>Rows with an error rate over 20% (returns excluded) fail the import with no rows saved; at or below 20%, valid rows may load and invalid rows are reported. Return counts remain separate.</td><td>Boundary tests at 20% and just over 20%, including return rows; verify transaction contents, job status and report counts.</td><td>Numeric acceptance criterion; system-level verification not claimed.</td></tr>
+        <tr><td class="req-id">NFR-DATA-02</td><td>Detailed API error reports shall be capped at 1,000 row entries per job response while the exact rejected-row count remains available, as stated by the API contract.</td><td>Create a job with more than 1,000 rejected rows; verify response cap and exact count.</td><td>Contract requirement; boundary-test evidence not supplied.</td></tr>
+        <tr><td class="req-id">NFR-SEC-01</td><td>Cross-business data disclosure target: zero records belonging to another business are returned to either role. For a job owned by another business, the API contract specifies a non-disclosing not-found response.</td><td>Use accounts in two distinct businesses; attempt access to the other business’s rows and job ID; assert zero foreign rows/data and the documented response. This is the P2-08-BE isolation criterion.</td><td>Required; P2-08-BE test scope exists, but this SRS review did not execute it or verify a test report.</td></tr>
+        <tr><td class="req-id">NFR-SEC-02</td><td>Authentication responses for an unknown email and a wrong password shall be the same generic 401 response. Bearer tokens expire within 60 minutes as specified in the API contract.</td><td>Automated auth tests compare status/body for both invalid credential cases and assert an expired token is rejected at or after its expiry.</td><td>Documented target; test execution not claimed.</td></tr>
+        <tr><td class="req-id">NFR-SEC-03</td><td>Protected business-data API endpoints require authentication and use the business ID from the verified token, not a client-supplied business ID. AI tools must not execute model-generated free-form SQL.</td><td>Endpoint authorization tests with missing/invalid tokens; cross-tenant tests; inspect tool implementation/tests to verify no free-form SQL path.</td><td>Specified by tickets and contract; full verification pending.</td></tr>
+        <tr><td class="req-id">NFR-REL-01</td><td>Transient job failures may be retried at most three times; retries shall not duplicate loaded records. Structural validation failure or more than 20% bad non-return rows shall not be retried and shall save no rows.</td><td>Inject transient DB failure, structural error and excessive-invalid-row datasets; assert attempt count, final status and database state.</td><td>Acceptance target; execution evidence not supplied.</td></tr>
+        <tr><td class="req-id">NFR-ML-01</td><td>Sentiment quality shall be reported on 100 hand-labelled samples. The source defines the sample count but does not define a minimum acceptable accuracy.</td><td>Evaluate against 100 labelled examples; report accuracy and any additional chosen metrics with labels/protocol. Agree a pass threshold with the advisor before declaring acceptance.</td><td>Threshold unresolved; no result supplied.</td></tr>
+        <tr><td class="req-id">NFR-EVAL-01</td><td>Agent correctness shall be evaluated on 30 business questions with expected answers; report pass/fail and reason for every question. The source does not define a minimum accuracy percentage.</td><td>Run the fixed 30-question set and retain expected/actual answers, pass/fail outcome and reason; obtain advisor agreement on a threshold if one is needed.</td><td>Threshold unresolved; no result supplied.</td></tr>
+        <tr><td class="req-id">NFR-USE-01</td><td>At least 3 people outside the project group shall complete the usability task set for the deployed frontend. Each finding shall be marked fixed or deferred.</td><td>Record participant count, tasks, outcome and usability findings in the deployment issue; verify each finding has a disposition.</td><td>Target; usability evidence not supplied.</td></tr>
+        <tr><td class="req-id">NFR-TEST-01</td><td>ETL/analytics unit and integration test suite shall run in CI on every push, and coverage shall be reported.</td><td>Inspect CI run for a pushed change and its test/coverage artifacts.</td><td>Target; CI evidence not supplied.</td></tr>
+      </tbody>
+    </table>
+    <div class="callout warning"><strong>Benchmark integrity:</strong> No performance figure in this document is presented as an observed result. In particular, NFR-SCAL-01 remains a target pending validation until the five benchmark fields are reported together.</div>
+  </section>
+
+  <section class="section new-page" id="data">
+    <h2>6. Data requirements and business rules</h2>
+    <h3>6.1 Business-owned data</h3>
+    <p>Each business-owned record shall be associated with a business identifier. The checked-in schema defines the core entities: businesses, users, ingestion jobs, customers, products, sales and inventory; and the additional entities expenses, feedback, column mappings and rejected rows. Application queries must apply business scope: database foreign keys alone do not provide read isolation.</p>
+    <h3>6.2 Import data rules</h3>
+    <ul>
+      <li>Supported upload types: sales, inventory, expenses and feedback; CSV only, maximum 50 MB.</li>
+      <li>File content: UTF-8 (optional BOM) or Windows-1252; comma, semicolon, tab and pipe delimiters are recognized. Empty files, header-only files, duplicate headers and non-CSV/binary files are rejected.</li>
+      <li>Dates: configured DD/MM/YYYY or MM/DD/YYYY, plus ISO YYYY-MM-DD; valid range 2000-01-01 through today in Asia/Karachi time.</li>
+      <li>Money amounts are normalized to two decimal places. Currency prefixes/symbols are removed for parsing; stored business currency is not converted.</li>
+      <li>Repeated order/product lines in a file are merged according to the documented weighted-average rule. Same product/date inventory duplicates within a file are rejected. Identical expenses within one file are retained as separate occurrences.</li>
+      <li>Negative-quantity sales lines are return lines. They contribute to returned-row/value reporting, are not loaded, do not count as bad rows, and are not deducted from gross revenue. Zero quantity remains invalid.</li>
+      <li>Cost price is fill-only on later imports. A conflicting later cost is retained as a warning; historical cost is not versioned.</li>
+      <li>Import statuses in the API contract: pending, processing, completed, completed_with_warnings and failed. A replaced status is stored for future work, not an FYP-1 replacement feature.</li>
+    </ul>
+    <h3>6.3 Retention and privacy</h3>
+    <p>FYP-1 scope specifies business-scoped storage and data access, but does not specify data retention duration, deletion/export policy, backup/restore objectives or a privacy notice. These must be defined before production use if required by the advisor or deployment context.</p>
+  </section>
+
+  <section class="section new-page" id="access">
+    <h2>7. Access control matrix</h2>
+    <p>Access below is normative for FYP-1. “View another business’s data” is explicitly denied to both listed roles. For authenticated isolation, this aligns with P2-08-BE’s requirement and two-business test scenario.</p>
+    <table>
+      <thead><tr><th>Action</th><th>Business User</th><th>Unauthenticated Visitor</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>Create a Business User account</td><td>Allowed</td><td>Allowed</td><td>Public signup entry point; duplicate/invalid input is rejected.</td></tr>
+        <tr><td>Log in</td><td>Allowed</td><td>Allowed</td><td>Public authentication endpoint.</td></tr>
+        <tr><td>View own business profile/data</td><td>Allowed</td><td>Denied</td><td>Business identity derives from a verified token.</td></tr>
+        <tr><td>Upload/import own business data</td><td>Allowed</td><td>Denied</td><td>Requires authenticated business context.</td></tr>
+        <tr><td>View own upload jobs and reports</td><td>Allowed</td><td>Denied</td><td>Job lookup is scoped to the token business.</td></tr>
+        <tr><td>View own analytics, feedback insights and question history</td><td>Allowed</td><td>Denied</td><td>Available only after authentication.</td></tr>
+        <tr><td><strong>View another business's data</strong></td><td><strong>DENIED</strong></td><td><strong>DENIED</strong></td><td>Cross-business access is denied. P2-08-BE specifies testing with users in two different businesses; foreign-owned job IDs must not disclose data.</td></tr>
+        <tr><td>Administer users/businesses as an Admin</td><td>Not applicable</td><td>Denied</td><td>Admin is not a FYP-1 role or feature; no Admin privilege is defined.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="section new-page" id="trace">
+    <h2>8. Traceability matrix and ownership</h2>
+    <p>Owners are the assignees recorded on the source tickets in the backend or frontend project repository. Where a single requirement consolidates tickets, the owner listed is the owner of the primary implementation/deliverable issue; related issue IDs are listed in the source column. The project-used names and corresponding issue accounts are Humna (<code>HumnaAhmed</code>), Alishba (<code>alishbatariq54-byte</code>), Aqdas (<code>Aqdasnadeem</code>) and Chandni (<code>chandnizz</code>). GitHub profile records did not provide independently verified full names, so this SRS uses the project-used names and handles. Phase names are the project milestone labels.</p>
+    <table class="matrix">
+      <thead><tr><th>Requirement ID</th><th>Source / scope item</th><th>Implementation phase</th><th>Named owner</th></tr></thead>
+      <tbody>
+        <tr><td>FR-PROT-01</td><td>Frontend #1, dashboard mockup / Design</td><td>M2 – Meeting 2</td><td>Chandni</td></tr>
+        <tr><td>FR-PROT-02</td><td>Frontend #2, data-upload mockup / Design</td><td>M2 – Meeting 2</td><td>Chandni</td></tr>
+        <tr><td>FR-PROT-03</td><td>Frontend #3, ask-a-question mockup / Design</td><td>M2 – Meeting 2</td><td>Chandni</td></tr>
+        <tr><td>FR-PROT-04</td><td>Frontend #4, insights/alerts mockup / Design</td><td>M2 – Meeting 2</td><td>Chandni</td></tr>
+        <tr><td>FR-AUTH-01</td><td>Backend #4 P2-08-BE; core user schema #2 P2-06</td><td>M3 – Meeting 3</td><td>Humna</td></tr>
+        <tr><td>FR-AUTH-02</td><td>Backend #4 P2-08-BE; frontend #7 P2-08-FE</td><td>M3 – Meeting 3</td><td>Humna (API); Chandni (UI)</td></tr>
+        <tr><td>FR-UI-01</td><td>Frontend #5 P2-09, dashboard shell</td><td>M3 – Meeting 3</td><td>Chandni</td></tr>
+        <tr><td>FR-DATA-01</td><td>Backend #2 P2-06, core schema</td><td>M3 – Meeting 3</td><td>Alishba</td></tr>
+        <tr><td>FR-DATA-02</td><td>Backend #3 P2-07, remaining schema and seed data</td><td>M3 – Meeting 3</td><td>Aqdas</td></tr>
+        <tr><td>FR-UI-02</td><td>Frontend #6 P2-10, CSV upload UI</td><td>M3 – Meeting 3</td><td>Chandni</td></tr>
+        <tr><td>FR-UP-01</td><td>Backend #5 P2-11, upload API/job</td><td>M3 – Meeting 3</td><td>Humna</td></tr>
+        <tr><td>FR-UP-02</td><td>Backend #5 P2-11; frontend #6 P2-10</td><td>M3 – Meeting 3</td><td>Humna (API); Chandni (UI)</td></tr>
+        <tr><td>FR-UP-03</td><td>Backend #5 P2-11 and #4 P2-08-BE</td><td>M3 – Meeting 3</td><td>Humna</td></tr>
+        <tr><td>FR-ETL-01</td><td>Backend #6 P2-12, row validation</td><td>M3 – Meeting 3</td><td>Humna</td></tr>
+        <tr><td>FR-ETL-02</td><td>Backend #7 P2-13, cleaning; #8 P2-14 return/cost rules</td><td>M3 – Meeting 3</td><td>Alishba</td></tr>
+        <tr><td>FR-ETL-03</td><td>Backend #8 P2-14, transactional bulk load</td><td>M3 – Meeting 3</td><td>Alishba</td></tr>
+        <tr><td>FR-ETL-04</td><td>Backend #17 P2-51, worker/job lifecycle</td><td>M3 – Meeting 3</td><td>Aqdas</td></tr>
+        <tr><td>FR-ETL-05</td><td>Backend #18 P2-53, feedback cleaning rules</td><td>M3 – Meeting 3</td><td>Aqdas</td></tr>
+        <tr><td>FR-SALES-01</td><td>Backend #19 P2-23-BE; frontend #8 P2-23-FE</td><td>M4 – Meeting 4</td><td>Alishba (API); Chandni (UI)</td></tr>
+        <tr><td>FR-SALES-02</td><td>Backend #20 P2-24-BE; frontend #9 P2-24-FE</td><td>M4 – Meeting 4</td><td>Alishba (API); Chandni (UI)</td></tr>
+        <tr><td>FR-INV-01</td><td>Backend #21 P2-25-BE; frontend #10 P2-25-FE</td><td>M4 – Meeting 4</td><td>Humna (API); Chandni (UI)</td></tr>
+        <tr><td>FR-INV-02</td><td>Backend #22 P2-26-BE; frontend #11 P2-26-FE</td><td>M4 – Meeting 4</td><td>Humna (API); Chandni (UI)</td></tr>
+        <tr><td>FR-EXP-01</td><td>Backend #23 P2-27-BE; frontend #12 P2-27-FE</td><td>M4 – Meeting 4</td><td>Aqdas (API); Chandni (UI)</td></tr>
+        <tr><td>FR-EXP-02</td><td>Backend #24 P2-28, unusual expense flag</td><td>M4 – Meeting 4</td><td>Aqdas</td></tr>
+        <tr><td>FR-ANOM-01</td><td>Backend #25 P2-29; frontend #13 P2-30 anomaly view</td><td>M4 – Meeting 4</td><td>Alishba (job/API); Chandni (UI)</td></tr>
+        <tr><td>FR-FEED-01</td><td>Backend #26 P2-31, sentiment</td><td>M5 – Meeting 5</td><td>Aqdas</td></tr>
+        <tr><td>FR-FEED-02</td><td>Backend #27 P2-32; frontend #14 P2-52</td><td>M5 – Meeting 5</td><td>Alishba (API); Chandni (UI)</td></tr>
+        <tr><td>FR-RAG-01</td><td>Backend #28 P2-33, embeddings/vector index</td><td>M5 – Meeting 5</td><td>Aqdas</td></tr>
+        <tr><td>FR-RAG-02</td><td>Backend #29 P2-34, semantic search</td><td>M5 – Meeting 5</td><td>Humna</td></tr>
+        <tr><td>FR-AGENT-01</td><td>Backend #30 P2-35; frontend #15 P2-39</td><td>M6 – Meeting 6</td><td>Humna (agent/API); Chandni (UI)</td></tr>
+        <tr><td>FR-AGENT-02</td><td>Backend #31–33 P2-36/37/38, domain tools and evidence</td><td>M6 – Meeting 6</td><td>Alishba (sales/inventory); Aqdas (expenses/anomalies/feedback)</td></tr>
+        <tr><td>FR-AGENT-03</td><td>Backend #34 P2-40, agent history</td><td>M6 – Meeting 6</td><td>Alishba</td></tr>
+        <tr><td>FR-API-01</td><td>Backend #35 P2-41, REST/OpenAPI completeness</td><td>M6 – Meeting 6</td><td>Humna</td></tr>
+        <tr><td>FR-DOC-01</td><td>Backend #1 P2-05, #11–16 P2-17–22, #41 P2-47 diagrams</td><td>M2 (P2-05); M3 (P2-17–22); M7 (P2-47)</td><td>Humna (architecture/analysis, P2-05/17/18/21/22/47); Alishba (ERD, P2-19); Aqdas (class diagram, P2-20)</td></tr>
+        <tr><td>FR-DOC-02</td><td>Backend #36–37 P2-42/43; #42 P2-48 compiled report</td><td>M6–M7</td><td>Aqdas</td></tr>
+        <tr><td>FR-DOC-03</td><td>Backend #10 P2-16, SRS v1.0</td><td>M3 – Meeting 3</td><td>Aqdas</td></tr>
+        <tr><td>FR-TEST-01</td><td>Backend #38 P2-44, ETL/analytics test suite</td><td>M7 – Meeting 7</td><td>Alishba</td></tr>
+        <tr><td>FR-EVAL-01</td><td>Backend #39 P2-45, 30-question agent evaluation</td><td>M7 – Meeting 7</td><td>Alishba</td></tr>
+        <tr><td>FR-OPS-01</td><td>Backend #40 P2-46-BE, API/worker deployment</td><td>M7 – Meeting 7</td><td>Humna</td></tr>
+        <tr><td>FR-OPS-02</td><td>Frontend #16 P2-46-FE, frontend deployment/usability</td><td>M7 – Meeting 7</td><td>Chandni</td></tr>
+        <tr><td>FR-GOV-01</td><td>Backend #43 P2-49 demo; #44 P2-50 scope declaration</td><td>M7–M8</td><td>Alishba (demo script); Aqdas (scope declaration)</td></tr>
+        <tr><td>NFR-SCAL-01</td><td>Backend #8 P2-14, 10,000-row load target</td><td>M3 – Meeting 3</td><td>Alishba</td></tr>
+        <tr><td>NFR-PERF-01</td><td>Backend #5 P2-11, upload response target</td><td>M3 – Meeting 3</td><td>Humna</td></tr>
+        <tr><td>NFR-PERF-02</td><td>Backend #29 P2-34, 10k-row search target</td><td>M5 – Meeting 5</td><td>Humna</td></tr>
+        <tr><td>NFR-CAP-01</td><td>Backend #5 P2-11; frontend #6 P2-10, 50 MB limit</td><td>M3 – Meeting 3</td><td>Humna (API); Chandni (UI)</td></tr>
+        <tr><td>NFR-DATA-01</td><td>Backend #6 P2-12; #17 P2-51, invalid-row threshold</td><td>M3 – Meeting 3</td><td>Humna (validation); Aqdas (worker)</td></tr>
+        <tr><td>NFR-DATA-02</td><td>Backend #5 P2-11, API contract error-report cap</td><td>M3 – Meeting 3</td><td>Humna</td></tr>
+        <tr><td>NFR-SEC-01</td><td>Backend #4 P2-08-BE, two-business isolation test</td><td>M3 – Meeting 3</td><td>Humna</td></tr>
+        <tr><td>NFR-SEC-02</td><td>Backend #4 P2-08-BE; API contract, auth errors/token duration</td><td>M3 – Meeting 3</td><td>Humna</td></tr>
+        <tr><td>NFR-SEC-03</td><td>Backend #4 P2-08-BE; #31–33 P2-36–38 agent tool rules; #35 P2-41 endpoint auth</td><td>M3/M6</td><td>Humna (auth/API); Alishba and Aqdas (tools)</td></tr>
+        <tr><td>NFR-REL-01</td><td>Backend #17 P2-51, retry/transaction handling</td><td>M3 – Meeting 3</td><td>Aqdas</td></tr>
+        <tr><td>NFR-ML-01</td><td>Backend #26 P2-31, 100-label sentiment evaluation</td><td>M5 – Meeting 5</td><td>Aqdas</td></tr>
+        <tr><td>NFR-EVAL-01</td><td>Backend #39 P2-45, 30-question evaluation</td><td>M7 – Meeting 7</td><td>Alishba</td></tr>
+        <tr><td>NFR-USE-01</td><td>Frontend #16 P2-46-FE, three external usability participants</td><td>M7 – Meeting 7</td><td>Chandni</td></tr>
+        <tr><td>NFR-TEST-01</td><td>Backend #38 P2-44, CI and coverage reporting</td><td>M7 – Meeting 7</td><td>Alishba</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="section new-page" id="acceptance">
+    <h2>9. Verification and acceptance approach</h2>
+    <table>
+      <thead><tr><th>Area</th><th>Minimum evidence required for acceptance</th></tr></thead>
+      <tbody>
+        <tr><td>Functional behavior</td><td>Requirements-based tests and/or demo evidence for each FR. Mark each row pass/fail/not run; do not treat an issue’s acceptance criteria as proof of completion.</td></tr>
+        <tr><td>Tenant isolation</td><td>Two-business test showing each signed-in user can read only their own rows and an attempt to access another business’s job does not disclose its data.</td></tr>
+        <tr><td>Import quality</td><td>Tests for supported file types/size, mapping, data rules, 20% rejection boundary, return reporting, same-file re-upload, transactional rollback and retry behavior.</td></tr>
+        <tr><td>Performance/scalability</td><td>Reproducible runs with numeric target, input size, row count, elapsed time, memory use and machine specifications. Until then, retain target/pending status.</td></tr>
+        <tr><td>AI quality</td><td>100 hand-labelled sentiment samples and 30 expected-answer questions with outcomes/reasons; advisor-defined quality thresholds are needed before pass/fail quality claims.</td></tr>
+        <tr><td>Deployment/usability</td><td>Public frontend/API demonstration, no secrets in repository, and usability records from at least three participants outside the group with each finding resolved or deferred.</td></tr>
+      </tbody>
+    </table>
+    <p>No evidence package satisfying these acceptance checks was included in the materials inspected for this SRS; execution and results must be recorded by the responsible owners.</p>
+  </section>
+
+  <section class="section new-page" id="open">
+    <h2>10. Open information and references</h2>
+    <h3>10.1 Missing or unresolved information</h3>
+    <ol>
+      <li><strong>Original FYP-1 proposal/approval:</strong> not present in the active repository, its inspected project documentation or the searched local project folders. This SRS uses the project’s explicit FYP-1 ticket scope and M2–M8 milestone assignments as its traceable scope baseline. The project advisor should confirm there are no proposal items missing from those trackers.</li>
+      <li><strong>CivicFix sample SRS:</strong> not present in the inspected repository or local project folders. Therefore the sample’s exact styling/organization could not be verified. This document uses a conventional, numbered SRS structure with document control, overall description, specific requirements, matrices and verification sections; it should be conformed to the CivicFix sample once that source is supplied.</li>
+      <li><strong>FYP-1/FYP-2 planning conflict:</strong> the backend README says pgvector, LangGraph and Gemini are planned for FYP-2, while M5/M6 milestone issues assign embeddings, semantic retrieval and the LangGraph/Gemini agent to FYP-1. This SRS follows the explicit M5/M6 ticket milestones, pending advisor confirmation.</li>
+      <li><strong>Performance benchmarks:</strong> no complete benchmark report containing file size, row count, processing time, memory use and machine specifications was found. NFR-SCAL-01 is a target only; no measured performance claim is made.</li>
+      <li><strong>Quality thresholds:</strong> the sentiment and 30-question evaluation tickets specify sample counts and reporting, not minimum accuracy/pass thresholds. Thresholds require advisor agreement.</li>
+      <li><strong>Production details:</strong> final hosting URLs/regions, availability, backup/restore, retention, privacy notice, browser support matrix, AI model/version and AI provider failure behavior are unspecified.</li>
+      <li><strong>Review status:</strong> Chandni is the suggested reviewer; no approval/review record was provided.</li>
+    </ol>
+    <h3>10.2 Source references inspected</h3>
+    <ul>
+      <li>ScaleUp-FYP/scale-up-backend: README; <code>backend/docs/CONTRACT.md</code>; <code>backend/docs/CLEANING_RULES.md</code>; database migrations 001/002; P2-05 through P2-50 FYP-1 issues and milestone descriptions.</li>
+      <li>ScaleUp-FYP/scale-up-frontend: P2-01 through P2-16 issue descriptions, acceptance criteria, assignees and milestone assignments.</li>
+    </ul>
+  </section>
+</body>
+</html>
