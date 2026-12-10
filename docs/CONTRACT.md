@@ -1,7 +1,8 @@
 # Database contract (current application schema)
 
 The current application uses `db/002_create_data_tables.up.sql`, followed by
-`db/003_create_indexes.up.sql` and `db/004_constraints.up.sql`.
+`db/003_create_indexes.up.sql`, `db/004_constraints.up.sql`, and the forward
+migration `db/005_add_feedback_sentiment.up.sql`.
 
 ## Conventions inherited from P2-06
 
@@ -27,8 +28,10 @@ ingestion job for the same business.
 
 `feedback_id`, `business_id`, `job_id`, nullable `customer_id`, nullable
 `product_id`, `feedback_date`, `review_text`, nullable `rating`, nullable
-`review_id`, `row_hash`, and `created_at`. Rating, when supplied, is 1–5.
-Customer, product, and job references must belong to the same business.
+`review_id`, nullable `sentiment_label`, `row_hash`, and `created_at`. Rating,
+when supplied, is 1–5. Sentiment labels are `Positive`, `Neutral`, or
+`Negative`; `NULL` means a historical row has not been classified. Customer,
+product, and job references must belong to the same business.
 
 ### `column_mappings`
 

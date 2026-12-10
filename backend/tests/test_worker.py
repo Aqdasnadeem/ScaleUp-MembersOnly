@@ -21,8 +21,8 @@ def submit(biz):
     from fastapi.testclient import TestClient
     from app.main import app
     c = TestClient(app); h = {"Authorization": "Bearer " + make_token(biz)}
-    def go(text=GOOD, name="s.csv"):
-        r = c.post("/uploads", headers=h, files={"file": (name, text.encode(), "text/csv")}, data={"upload_type": "sales"})
+    def go(text=GOOD, name="s.csv", upload_type="sales"):
+        r = c.post("/uploads", headers=h, files={"file": (name, text.encode(), "text/csv")}, data={"upload_type": upload_type})
         assert r.status_code == 202, r.text
         return uuid.UUID(r.json()["job_id"])
     return go
@@ -52,6 +52,21 @@ def test_worker_runs_a_job_end_to_end_and_marks_it_done(conn, submit):
     assert r["status"] == "completed" and r["attempts"] == 1
     assert status(conn, job)[:2] == ("completed", 5) and sales_rows(conn, job) == 5
     assert worker.run_once() is None                       # queue is empty now
+
+def test_worker_persists_feedback_sentiment(conn, submit):
+    drain(conn)
+    job = submit(
+        "Date,Review\n03/10/2026,I absolutely love this product!\n",
+        "feedback.csv",
+        upload_type="feedback",
+    )
+
+    result = worker.run_once()
+
+    cur = conn.cursor()
+    cur.execute("select sentiment_label from feedback where job_id=%s", (job,))
+    assert result["status"] == "completed" and result["attempts"] == 1
+    assert cur.fetchone()[0] == "Positive"
 
 def test_bad_csv_fails_at_once_without_retries(conn, submit, monkeypatch):
     drain(conn)

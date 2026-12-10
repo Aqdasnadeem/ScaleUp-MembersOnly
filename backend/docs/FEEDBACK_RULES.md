@@ -30,3 +30,12 @@ Two review lines are the same review when their row key is the same. The key is 
 Known limit, to say in the demo: two genuine reviews with the same text on the same day, with no review ID, are counted as one. The sir-approved occurrence count (BR-09) applies to expenses, not to feedback. Changing this would break the prototype test, so it is not changed.
 
 Wording issue (not changed): the skipped message says "already saved earlier" even for a repeat inside the same file.
+
+## Sentiment (P2-31)
+
+Each newly ingested, valid feedback row receives a `sentiment_label` in the
+same transaction as the feedback insert. Labels are exactly `Positive`,
+`Neutral`, or `Negative`; ratings are not classifier inputs. Historical rows
+remain `NULL` until explicitly classified, rather than receiving guessed
+labels. Model choice, language evidence, limits, and the human evaluation
+procedure are documented in [SENTIMENT.md](./SENTIMENT.md).

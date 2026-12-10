@@ -27,6 +27,8 @@ UP = [
     "002_create_data_tables.up.sql",
     "003_create_indexes.up.sql",
     "004_constraints.up.sql",
+    "005_add_feedback_sentiment.up.sql",
+    "006_add_feedback_topic.up.sql",
 ]
 
 

@@ -1,0 +1,101 @@
+sample_id,review_text,reference_label,source_file,source_dataset
+1,Lot of holes in the plot: there's nothing about how he became the emperor; nothing about where he spend 20 years between his childhood and mature age.  ,Negative,imdb_labelled.txt,IMDb
+2,i would advise to not purchase this item it never worked very well.,Negative,amazon_cells_labelled.txt,Amazon
+3,"Totally different, with loads of understatement and black comedy, this is a film few get to see, but those who do will remember it.  ",Positive,imdb_labelled.txt,IMDb
+4,Save your money.... I've had this item for 11 months now.,Negative,amazon_cells_labelled.txt,Amazon
+5,What a mistake that was!,Negative,yelp_labelled.txt,Yelp
+6,Con: spotty service.,Negative,yelp_labelled.txt,Yelp
+7,"This is was due to the fact that it took 20 minutes to be acknowledged, then another 35 minutes to get our food...and they kept forgetting things.",Negative,yelp_labelled.txt,Yelp
+8,"Great steak, great sides, great wine, amazing desserts.",Positive,yelp_labelled.txt,Yelp
+9,So there is no way for me to plug it in here in the US unless I go by a converter.,Negative,amazon_cells_labelled.txt,Amazon
+10,"If it were possible to give them zero stars, they'd have it.",Negative,yelp_labelled.txt,Yelp
+11,If you check the director's filmography on this site you will see why this film didn't have a chance.  ,Negative,imdb_labelled.txt,IMDb
+12,"the story which was told so eloquently by Francis ford Coppola 25 years earlier, really unfolds gradually and leaves room for the characters to develop.  ",Positive,imdb_labelled.txt,IMDb
+13,These are fabulous!,Positive,amazon_cells_labelled.txt,Amazon
+14,This movie does an excellent job of revealing the complexity of the task and the incredible challenges facing South Africa.  ,Positive,imdb_labelled.txt,IMDb
+15,clipping this to your belt will deffinitely make you feel like 50 cent's up-and-coming.,Positive,amazon_cells_labelled.txt,Amazon
+16,Ursula Burton's portrayal of the nun is both touching and funny at the same time with out making fun of nuns or the church.  ,Positive,imdb_labelled.txt,IMDb
+17,Highly recommended.,Positive,yelp_labelled.txt,Yelp
+18,This is a disgrace.,Negative,yelp_labelled.txt,Yelp
+19,"The performances are not improved by improvisation, because the actors now have twice as much to worry about: not only whether they're delivering the line well, but whether the line itself is any good.  ",Negative,imdb_labelled.txt,IMDb
+20,Interesting decor.,Positive,yelp_labelled.txt,Yelp
+21,!I definitly recommend!!,Positive,amazon_cells_labelled.txt,Amazon
+22,Virgin Wireless rocks and so does this cheap little phone!,Positive,amazon_cells_labelled.txt,Amazon
+23,"Thus far, have only visited twice and the food was absolutely delicious each time.",Positive,yelp_labelled.txt,Yelp
+24,fast service.,Positive,amazon_cells_labelled.txt,Amazon
+25,The story line is totally predictable.  ,Negative,imdb_labelled.txt,IMDb
+26,10/10  ,Positive,imdb_labelled.txt,IMDb
+27,"I connected my wife's bluetooth,(Motorola HS850) to my phone and it worked like a charm whether the phone was in my pocket or the case.",Positive,amazon_cells_labelled.txt,Amazon
+28,I dressed up to be treated so rudely!,Negative,yelp_labelled.txt,Yelp
+29,He was terrible!,Negative,yelp_labelled.txt,Yelp
+30,All in all a beautiful directed film from Nicola's roeg wih a sublime cast.  ,Positive,imdb_labelled.txt,IMDb
+31,"Nice quality build, unlike some cheap s*** out there.",Positive,amazon_cells_labelled.txt,Amazon
+32,Perabo has a nice energy level and is obviously very comfortable in front of a camera.  ,Positive,imdb_labelled.txt,IMDb
+33,you can watch them preparing the delicious food!),Positive,yelp_labelled.txt,Yelp
+34,Very bad Experience!,Negative,yelp_labelled.txt,Yelp
+35,"The calls drop, the phone comes on and off at will, the screen goes black and the worst of all it stops ringing intermittently.",Negative,amazon_cells_labelled.txt,Amazon
+36,there are so many problems i dont know where to start.  ,Negative,imdb_labelled.txt,IMDb
+37,"The plot doesn't hang together at all, and the acting is absolutely appalling.  ",Negative,imdb_labelled.txt,IMDb
+38,"Here, in The Wind and the Lion, we see a wonderful rendering of America's own Imperial age.  ",Positive,imdb_labelled.txt,IMDb
+39,"I have used several phone in two years, but this one is the best.",Positive,amazon_cells_labelled.txt,Amazon
+40,The two main characters may be two of the most believable children I ever saw put on screen.  ,Positive,imdb_labelled.txt,IMDb
+41,"Steer clear of this product and go with the genuine Palm replacementr pens, which come in a three-pack.",Negative,amazon_cells_labelled.txt,Amazon
+42,"Initially the local sites in the film, which was filmed here in Buffalo, intrigued me.  ",Positive,imdb_labelled.txt,IMDb
+43,Terrible management.,Negative,yelp_labelled.txt,Yelp
+44,"The atmosphere is modern and hip, while maintaining a touch of coziness.",Positive,yelp_labelled.txt,Yelp
+45,PS the only scene in the movie that was cool is when the central character finds her room blown up.  ,Positive,imdb_labelled.txt,IMDb
+46,"Because both ears are occupied, background is not distracting at all.",Positive,amazon_cells_labelled.txt,Amazon
+47,"It never condescends, all the characters have good genuine hearts and believable problems.  ",Positive,imdb_labelled.txt,IMDb
+48,Which has more depth and character than the man underneath it.  ,Negative,imdb_labelled.txt,IMDb
+49,"But when I check voice mail at night, the keypad backlight turns off a few seconds into the first message, and then I'm lost.",Negative,amazon_cells_labelled.txt,Amazon
+50,"The film's dialogue is natural, real to life.  ",Positive,imdb_labelled.txt,IMDb
+51,Coming here is like experiencing an underwhelming relationship where both parties can't wait for the other person to ask to break up.,Negative,yelp_labelled.txt,Yelp
+52,don't waste your money.,Negative,amazon_cells_labelled.txt,Amazon
+53,"The staff is super nice and very quick even with the crazy crowds of the downtown juries, lawyers, and court staff.",Positive,yelp_labelled.txt,Yelp
+54,It's a feel-good film and that's how I felt when I came out of the cinema!  ,Positive,imdb_labelled.txt,IMDb
+55,The staff was very attentive.,Positive,yelp_labelled.txt,Yelp
+56,It was a pale color instead of nice and char and has NO flavor.,Negative,yelp_labelled.txt,Yelp
+57,Linked to my phone without effort.,Positive,amazon_cells_labelled.txt,Amazon
+58,Works like a charm.. Works as advertised.,Positive,amazon_cells_labelled.txt,Amazon
+59,This is a good joint.,Positive,yelp_labelled.txt,Yelp
+60,This fixes all the problems.,Positive,amazon_cells_labelled.txt,Amazon
+61,"Also, the fries are without a doubt the worst fries I've ever had.",Negative,yelp_labelled.txt,Yelp
+62,camera color balance is AWFUL.,Negative,amazon_cells_labelled.txt,Amazon
+63,The rest of the cast also play well.  ,Positive,imdb_labelled.txt,IMDb
+64,The battery is completely useless to me.,Negative,amazon_cells_labelled.txt,Amazon
+65,We'll never go again.,Negative,yelp_labelled.txt,Yelp
+66,"Still, I do like this movie for it's empowerment of women; there's not enough movies out there like this one.  ",Positive,imdb_labelled.txt,IMDb
+67,"There was NO chemistry between Ben Affleck and Sandra Bullock in this film, and I couldn't understand why he would consider even leaving his wife-to-be for this chick that he supposedly was knocked out by.  ",Negative,imdb_labelled.txt,IMDb
+68,I ordered Albondigas soup - which was just warm - and tasted like tomato soup with frozen meatballs.,Negative,yelp_labelled.txt,Yelp
+69,Exceptionally bad!  ,Negative,imdb_labelled.txt,IMDb
+70,Weird vibe from owners.,Negative,yelp_labelled.txt,Yelp
+71,Terrible service!,Negative,yelp_labelled.txt,Yelp
+72,I've had better bagels from the grocery store.,Negative,yelp_labelled.txt,Yelp
+73,Lately they have been extremely nice and helpful on the phone.,Positive,amazon_cells_labelled.txt,Amazon
+74,Very friendly staff.,Positive,yelp_labelled.txt,Yelp
+75,"To be honest with you, this is unbelievable nonsense and very foolish.  ",Negative,imdb_labelled.txt,IMDb
+76,This place has it!,Positive,yelp_labelled.txt,Yelp
+77,"Director Paul Matthews, who also wrote/directed the weak 1995 monster movie ""Grim"", clearly doesn't know how to pace his films.  ",Negative,imdb_labelled.txt,IMDb
+78,walked in and the place smelled like an old grease trap and only 2 others there eating.,Negative,yelp_labelled.txt,Yelp
+79,I found a six inch long piece of wire in my salsa.,Negative,yelp_labelled.txt,Yelp
+80,It sure does beat the nachos at the movies but I would expect a little bit more coming from a restaurant.,Negative,yelp_labelled.txt,Yelp
+81,5 stars for the brick oven bread app!,Positive,yelp_labelled.txt,Yelp
+82,The restaurant is very clean and has a family restaurant feel to it.,Positive,yelp_labelled.txt,Yelp
+83,"One of the best mexican movies ever!, and one of the less understood, even by mexican themselves, no matter how identified the should have felt with it.  ",Positive,imdb_labelled.txt,IMDb
+84,"Definitely worth venturing off the strip for the pork belly, will return next time I'm in Vegas.",Positive,yelp_labelled.txt,Yelp
+85,"With the originality and freshness of the first movie now spent, this remake had little else to offer.  ",Negative,imdb_labelled.txt,IMDb
+86,How awful she is!  ,Negative,imdb_labelled.txt,IMDb
+87,I love this device.,Positive,amazon_cells_labelled.txt,Amazon
+88,There was hardly any meat.,Negative,yelp_labelled.txt,Yelp
+89,What a waste of money and time!.,Negative,amazon_cells_labelled.txt,Amazon
+90,Avoid this film at all costs.  ,Negative,imdb_labelled.txt,IMDb
+91,The awful dialogue and hopeless overacting by everyone who gets shot top off a real waste of space and time.  ,Negative,imdb_labelled.txt,IMDb
+92,None of them are engaging or exciting.  ,Negative,imdb_labelled.txt,IMDb
+93,If you haven't choked in your own vomit by the end (by all the cheap drama and worthless dialogue) you've must have bored yourself to death with this waste of time.  ,Negative,imdb_labelled.txt,IMDb
+94,"But when someone strives for greatness and poetry, but delivers a muddled (and often ridiculous) story, a bunch of disparate scenes, pretentious dialogue... Then you get the worst kind of a movie that some other reviewer very accurately defined as ""pretentious crap"".  ",Negative,imdb_labelled.txt,IMDb
+95,I asked multiple times for the wine list and after some time of being ignored I went to the hostess and got one myself.,Negative,yelp_labelled.txt,Yelp
+96,"Their menu is diverse, and reasonably priced.",Positive,yelp_labelled.txt,Yelp
+97,Gets a signal when other Verizon phones won't.,Positive,amazon_cells_labelled.txt,Amazon
+98,My boyfriend and i sat at the bar and had a completely delightful experience.,Positive,yelp_labelled.txt,Yelp
+99,It is a really good show to watch.  ,Positive,imdb_labelled.txt,IMDb
+100,"In the span of an hour, I had two people exclaim ""Whoa - is that the new phone on TV?!?",Positive,amazon_cells_labelled.txt,Amazon
