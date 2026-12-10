@@ -18,6 +18,8 @@ def transform(kind, good):
                     continue
                 p["q"] += g.quantity
                 p["tot"] += g.total
+                if p["cost"] is None and g.cost_price is not None:
+                    p["cost"] = g.cost_price
                 p["merged"] += 1
                 merged += 1
             else:
