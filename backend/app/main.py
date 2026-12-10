@@ -15,6 +15,7 @@ from .routes_expenses import router as expenses_router
 from .routes_feedback import router as feedback_router
 from .routes_feedback_topics import router as feedback_topics_router
 from .routes_embedding_search import router as embedding_search_router
+from .routes_agent import router as agent_router
 
 app = FastAPI(title="Scale Up API", version="0.2")          # OpenAPI docs at /docs (FR-API-01)
 # The Next.js app runs on another port in development; list the allowed origins in CORS_ORIGINS (comma separated).
@@ -34,3 +35,4 @@ app.include_router(expenses_router)       # P2-27/P2-28: /expenses/categories, /
 app.include_router(feedback_router)       # P2-52: /analytics/feedback/summary, /analytics/feedback/topic/{topic}
 app.include_router(feedback_topics_router)  # P2-32: /analytics/feedback/topics, /analytics/feedback/topics/{topic_label}
 app.include_router(embedding_search_router)  # P2-33: POST /analytics/feedback/search (real embeddings, see app/embeddings.py)
+app.include_router(agent_router)           # P2-39: /agent/ask, /agent/history

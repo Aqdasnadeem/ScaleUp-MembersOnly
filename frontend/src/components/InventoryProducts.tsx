@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getInventoryProducts } from "@/lib/api";
 import type { InventoryProduct } from "@/lib/inventory";
-import Skeleton from "@/components/Skeleton";
 
 export default function InventoryProducts() {
   const [products, setProducts] = useState<InventoryProduct[] | null>(null);
@@ -27,9 +26,7 @@ export default function InventoryProducts() {
       {error ? (
         <p className="mt-5 rounded-xl border border-[#E8A6A6] p-4 text-sm" role="alert">Unable to load inventory products: {error}</p>
       ) : !products ? (
-        <div className="mt-5 space-y-2.5" role="status" aria-label="Loading inventory products">
-          {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-10 w-full bg-[#354261]" />)}
-        </div>
+        <p className="mt-5 text-sm" role="status">Loading inventory products…</p>
       ) : products.length === 0 ? (
         <p className="mt-5 text-sm">No inventory snapshots found. Upload inventory data to view product history.</p>
       ) : (

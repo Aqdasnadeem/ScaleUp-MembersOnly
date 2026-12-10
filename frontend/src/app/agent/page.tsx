@@ -1,5 +1,5 @@
-import { NoDataYet } from "@/components/PlaceholderPages";
+import AskAssistant from "@/components/AskAssistant";
 
 export default function Page() {
-  return <NoDataYet title="Ask the assistant" />;
+  return <AskAssistant />;
 }

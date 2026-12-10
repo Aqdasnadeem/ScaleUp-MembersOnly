@@ -38,6 +38,15 @@ The Anomalies page filters the local authenticated anomaly API by type and expan
 each finding into a chart of its actual evidence. Local on-demand rules are provisional
 and distinct from the pending P2-29 scheduled anomaly job.
 
+The Ask the assistant page calls the authenticated `/agent/questions` and
+`/agent/history` backend endpoints. It displays the answer, tool steps, evidence,
+and the latest 50 questions for the signed-in user. The backend requires its
+agent history migration and a locally running Ollama model; see its README.
+Feedback semantic search is not yet an agent tool.
+
+The Feedback insights page is a design preview only. Sentiment counts, topics and
+feedback rows remain unavailable until the P2-31/P2-32 backend is connected.
+
 ## Checks
 
 ```powershell

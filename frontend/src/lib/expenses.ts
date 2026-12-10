@@ -1,14 +1,8 @@
-export type ExpenseAnomalyStatus = "normal" | "flagged" | "insufficient_history" | "incomplete_data";
-
 export interface ExpenseCategory {
   category: string;
   total: number;
-  previous_total: number | null;
+  previous_total: number;
   change_percent: number | null;
-  unusual_increase: boolean | null;
-  anomaly_status: ExpenseAnomalyStatus;
-  anomaly_score: number | null;
-  anomaly_explanation: string | null;
 }
 
 export interface ExpenseCategoriesResponse {
@@ -38,32 +32,16 @@ function isAmount(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
-function isNullableFiniteNumber(value: unknown): value is number | null {
-  return value === null || (typeof value === "number" && Number.isFinite(value));
-}
-
-const ANOMALY_STATUSES: ExpenseAnomalyStatus[] = ["normal", "flagged", "insufficient_history", "incomplete_data"];
-
 export function parseExpenseCategories(value: unknown): ExpenseCategoriesResponse {
   if (!isRecord(value) || typeof value.month !== "string" || typeof value.previous_month !== "string" || !Array.isArray(value.categories)) {
     throw new Error("The server returned an invalid expense categories response.");
   }
   const categories = value.categories.map((item: unknown) => {
-    if (
-      !isRecord(item) || typeof item.category !== "string" || !item.category || !isAmount(item.total) ||
-      !isNullableFiniteNumber(item.previous_total) || !isNullableFiniteNumber(item.change_percent) ||
-      !(item.unusual_increase === null || typeof item.unusual_increase === "boolean") ||
-      !(typeof item.anomaly_status === "string" && ANOMALY_STATUSES.includes(item.anomaly_status as ExpenseAnomalyStatus)) ||
-      !isNullableFiniteNumber(item.anomaly_score) ||
-      !(item.anomaly_explanation === null || typeof item.anomaly_explanation === "string")
-    ) {
+    if (!isRecord(item) || typeof item.category !== "string" || !item.category || !isAmount(item.total) || !isAmount(item.previous_total) ||
+      !(item.change_percent === null || (typeof item.change_percent === "number" && Number.isFinite(item.change_percent)))) {
       throw new Error("The server returned an invalid expense categories response.");
     }
-    return {
-      category: item.category, total: item.total, previous_total: item.previous_total, change_percent: item.change_percent,
-      unusual_increase: item.unusual_increase, anomaly_status: item.anomaly_status as ExpenseAnomalyStatus,
-      anomaly_score: item.anomaly_score, anomaly_explanation: item.anomaly_explanation,
-    };
+    return { category: item.category, total: item.total, previous_total: item.previous_total, change_percent: item.change_percent };
   });
   return { month: value.month, previous_month: value.previous_month, categories };
 }

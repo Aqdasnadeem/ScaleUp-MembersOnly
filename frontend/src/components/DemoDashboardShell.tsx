@@ -42,6 +42,7 @@ export default function DemoDashboardShell({ children }: { children: React.React
         isMobileOpen={isMobileMenuOpen}
         isCollapsed={isSidebarCollapsed}
         onNavigate={() => setIsMobileMenuOpen(false)}
+        onSidebarToggle={() => setIsSidebarCollapsed((isCollapsed) => !isCollapsed)}
         businessName="Demo account"
         isDemo
         isPreview
@@ -50,8 +51,6 @@ export default function DemoDashboardShell({ children }: { children: React.React
         <Header
           isMobileMenuOpen={isMobileMenuOpen}
           onMenuClick={() => setIsMobileMenuOpen((isOpen) => !isOpen)}
-          isSidebarCollapsed={isSidebarCollapsed}
-          onSidebarToggle={() => setIsSidebarCollapsed((isCollapsed) => !isCollapsed)}
           isPreview
         />
         <main className="mx-auto w-full max-w-7xl flex-1 overflow-y-auto p-6 md:p-8">

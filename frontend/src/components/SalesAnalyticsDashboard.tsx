@@ -22,9 +22,6 @@ import {
 } from "@/lib/api";
 import { formatDate } from "@/lib/date";
 import ProductRankingTable from "@/components/ProductRankingTable";
-import Skeleton from "@/components/Skeleton";
-import Button from "@/components/Button";
-import { useDelayedLoading } from "@/hooks/useDelayedLoading";
 
 interface DateRange {
   startDate: string;
@@ -47,37 +44,6 @@ function defaultDateRange(): DateRange {
   const start = new Date(end);
   start.setDate(start.getDate() - 29);
   return { startDate: localDateValue(start), endDate: localDateValue(end) };
-}
-
-// Remembered per browser (localStorage), not per business - switching accounts on the same
-// browser still shows the last-used range here.
-const DATE_RANGE_STORAGE_KEY = "scaleup.sales.dateRange";
-
-function loadStoredFilters(): SalesFilters | null {
-  try {
-    const raw = window.localStorage.getItem(DATE_RANGE_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<SalesFilters>;
-    if (
-      typeof parsed.startDate !== "string"
-      || typeof parsed.endDate !== "string"
-      || parsed.startDate > parsed.endDate
-      || (parsed.interval !== "daily" && parsed.interval !== "monthly")
-    ) {
-      return null;
-    }
-    return { startDate: parsed.startDate, endDate: parsed.endDate, interval: parsed.interval };
-  } catch {
-    return null;
-  }
-}
-
-function saveStoredFilters(range: SalesFilters): void {
-  try {
-    window.localStorage.setItem(DATE_RANGE_STORAGE_KEY, JSON.stringify(range));
-  } catch {
-    // private/blocked browser storage - the page still works, it just won't remember the range
-  }
 }
 
 function formatCurrency(value: number, currency: string): string {
@@ -115,24 +81,18 @@ function MetricCard({
   value,
   detail,
   icon: Icon,
-  loading = false,
 }: {
   title: string;
   value: string;
   detail: string;
   icon: typeof TrendingUp;
-  loading?: boolean;
 }) {
   return (
     <article className="rounded-2xl border border-[#354261] bg-[#1B2540] p-5 text-[#F7F3EC] shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-[#F7F3EC]">{title}</h2>
-          {loading ? (
-            <Skeleton className="mt-3 h-8 w-28 bg-[#354261]" />
-          ) : (
-            <p className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">{value}</p>
-          )}
+          <p className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">{value}</p>
         </div>
         <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#C9A45C] text-[#1B2540]">
           <Icon className="h-5 w-5" aria-hidden="true" />
@@ -145,13 +105,12 @@ function MetricCard({
 
 export default function SalesAnalyticsDashboard() {
   const { business, loading: businessLoading, error: businessError } = useBusiness();
-  const [draftRange, setDraftRange] = useState<DateRange>(() => loadStoredFilters() ?? defaultDateRange());
-  const [draftInterval, setDraftInterval] = useState<SalesTrendInterval>(
-    () => loadStoredFilters()?.interval ?? "daily",
-  );
-  const [filters, setFilters] = useState<SalesFilters>(
-    () => loadStoredFilters() ?? { ...defaultDateRange(), interval: "daily" },
-  );
+  const [draftRange, setDraftRange] = useState<DateRange>(defaultDateRange);
+  const [draftInterval, setDraftInterval] = useState<SalesTrendInterval>("daily");
+  const [filters, setFilters] = useState<SalesFilters>(() => ({
+    ...defaultDateRange(),
+    interval: "daily",
+  }));
   const [data, setData] = useState<SalesAnalyticsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -198,13 +157,8 @@ export default function SalesAnalyticsDashboard() {
     setLoading(true);
     setError(null);
     setData(null);
-    const nextFilters = { ...draftRange, interval: draftInterval };
-    setFilters(nextFilters);
-    saveStoredFilters(nextFilters);
+    setFilters({ ...draftRange, interval: draftInterval });
   }
-
-  const metricsLoading = useDelayedLoading(!data && loading && !businessError);
-  const chartLoading = useDelayedLoading(businessLoading || loading);
 
   const currency = business?.currency ?? "PKR";
   const dateFormat = business?.date_format ?? "DD/MM/YYYY";
@@ -279,9 +233,12 @@ export default function SalesAnalyticsDashboard() {
               <option value="monthly">Monthly</option>
             </select>
           </label>
-          <Button type="submit" variant="gold" loading={loading} className="justify-self-start">
+          <button
+            type="submit"
+            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[#C9A45C] px-5 py-2 text-sm font-bold text-[#1B2540] hover:bg-[#D8B978] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B2540]"
+          >
             Apply filters
-          </Button>
+          </button>
         </form>
         {rangeError && <p className="mt-3 text-sm font-semibold text-[#8B2F2F]" role="alert">{rangeError}</p>}
       </section>
@@ -299,23 +256,20 @@ export default function SalesAnalyticsDashboard() {
 
       <section aria-label="Sales key performance indicators" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <MetricCard
-          title="Gross Revenue"
-          value={data ? formatCurrency(data.metrics.gross_revenue, currency) : "—"}
-          loading={metricsLoading}
+          title="Gross revenue"
+          value={data ? formatCurrency(data.metrics.gross_revenue, currency) : loading && !businessError ? "Loading…" : "—"}
           detail="Total gross sales within the selected dates."
           icon={Wallet}
         />
         <MetricCard
           title="Orders"
-          value={data ? data.metrics.orders.toLocaleString("en-PK") : "—"}
-          loading={metricsLoading}
+          value={data ? data.metrics.orders.toLocaleString("en-PK") : loading && !businessError ? "Loading…" : "—"}
           detail="Distinct orders within the selected dates."
           icon={ShoppingBag}
         />
         <MetricCard
           title="Average order value (AOV)"
-          value={data ? formatCurrency(data.metrics.average_order_value, currency) : "—"}
-          loading={metricsLoading}
+          value={data ? formatCurrency(data.metrics.average_order_value, currency) : loading && !businessError ? "Loading…" : "—"}
           detail="Gross revenue divided by the number of orders."
           icon={TrendingUp}
         />
@@ -328,29 +282,36 @@ export default function SalesAnalyticsDashboard() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 id="sales-trend-heading" className="text-lg font-bold text-[#F7F3EC]">
-              Gross revenue trend
+              Gross revenue and order trend
             </h2>
             <p className="mt-1 text-sm text-[#D8DCE6]">
               {filters.interval === "daily" ? "Daily" : "Monthly"} performance from{" "}
               {formatDate(filters.startDate, dateFormat)} to {formatDate(filters.endDate, dateFormat)}.
             </p>
           </div>
+          {loading && !businessLoading && !businessError && (
+            <p className="text-sm font-semibold text-[#F7F3EC]" role="status">Loading sales data…</p>
+          )}
         </div>
 
-        {chartLoading ? (
-          <Skeleton className="mt-5 h-80 w-full bg-[#354261]" />
-        ) : businessLoading || loading ? (
-          null
+        {businessLoading ? (
+          <p className="mt-5 rounded-xl border border-[#53617A] bg-[#222E4B] p-5 text-sm text-[#F7F3EC]" role="status">
+            Loading business details…
+          </p>
         ) : businessError ? (
           <p className="mt-5 rounded-xl border border-[#8B2F2F] bg-[#222E4B] p-5 text-sm text-[#F7F3EC]">
             Sales data is unavailable until your business details can be loaded.
+          </p>
+        ) : loading ? (
+          <p className="mt-5 rounded-xl border border-[#53617A] bg-[#222E4B] p-5 text-sm text-[#F7F3EC]" role="status">
+            Loading sales data…
           </p>
         ) : !data || chartData.length === 0 ? (
           <p className="mt-5 rounded-xl border border-dashed border-[#8A754B] bg-[#222E4B] p-6 text-sm text-[#F7F3EC]">
             No sales records were found for this date range.
           </p>
         ) : (
-          <div className="mt-5 h-80 w-full" role="img" aria-label="Gross revenue trend chart">
+          <div className="mt-5 h-80 w-full" role="img" aria-label="Gross revenue and orders trend chart">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData} margin={{ top: 8, right: 12, left: 8, bottom: 4 }}>
                 <CartesianGrid stroke="#53617A" strokeDasharray="3 3" vertical={false} />
@@ -369,10 +330,24 @@ export default function SalesAnalyticsDashboard() {
                   tickFormatter={(value: number) => compactCurrency(value, currency)}
                   width={72}
                 />
+                <YAxis
+                  yAxisId="orders"
+                  orientation="right"
+                  tick={{ fill: "#D8DCE6", fontSize: 12 }}
+                  tickLine={false}
+                  axisLine={false}
+                  allowDecimals={false}
+                  width={44}
+                />
                 <Tooltip
                   contentStyle={{ backgroundColor: "#F7F3EC", border: "1px solid #C9A45C", borderRadius: 10 }}
                   labelStyle={{ color: "#1B2540", fontWeight: 700 }}
-                  formatter={(value) => [formatCurrency(Number(value), currency), "Gross revenue"]}
+                  formatter={(value, name) => [
+                    String(name) === "Gross revenue"
+                      ? formatCurrency(Number(value), currency)
+                      : Number(value).toLocaleString("en-PK"),
+                    String(name),
+                  ]}
                 />
                 <Legend wrapperStyle={{ color: "#F7F3EC", paddingTop: 12 }} />
                 <Line
@@ -383,6 +358,16 @@ export default function SalesAnalyticsDashboard() {
                   stroke="#C9A45C"
                   strokeWidth={3}
                   dot={{ r: 3, fill: "#C9A45C" }}
+                  activeDot={{ r: 6 }}
+                />
+                <Line
+                  yAxisId="orders"
+                  type="monotone"
+                  dataKey="orders"
+                  name="Orders"
+                  stroke="#D8DCE6"
+                  strokeWidth={2}
+                  dot={{ r: 3, fill: "#D8DCE6" }}
                   activeDot={{ r: 6 }}
                 />
               </LineChart>

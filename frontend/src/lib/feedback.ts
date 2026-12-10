@@ -16,7 +16,7 @@ export interface FeedbackItem {
   feedback_date: string;
   review_text: string;
   rating: number | null;
-  sentiment: Sentiment | null;
+  sentiment: Sentiment;
 }
 
 export interface FeedbackTopicItems {
@@ -27,66 +27,102 @@ export interface FeedbackTopicItems {
 
 const SENTIMENTS: Sentiment[] = ["positive", "neutral", "negative"];
 
-function record(value: unknown, what: string): Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new Error(`The server returned an invalid ${what}.`);
-  }
-  return value as Record<string, unknown>;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function count(value: unknown, what: string): number {
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
-    throw new Error(`The server returned an invalid ${what}.`);
+function parseCount(value: unknown, field: string): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+    throw new Error(`The server returned an invalid ${field}.`);
   }
   return value;
 }
 
-function text(value: unknown, what: string): string {
-  if (typeof value !== "string") throw new Error(`The server returned an invalid ${what}.`);
+function parseText(value: unknown, field: string): string {
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new Error(`The server returned an invalid ${field}.`);
+  }
   return value;
+}
+
+function parseSentiment(value: unknown): Sentiment {
+  if (typeof value !== "string" || !SENTIMENTS.includes(value as Sentiment)) {
+    throw new Error("The server returned an invalid sentiment.");
+  }
+  return value as Sentiment;
 }
 
 export function parseFeedbackSummary(payload: unknown): FeedbackSummary {
-  const body = record(payload, "feedback summary");
-  const sentimentBody = record(body.sentiment, "sentiment split");
-  const sentiment = {} as Record<Sentiment, number>;
-  for (const key of SENTIMENTS) sentiment[key] = count(sentimentBody[key], `${key} count`);
-  if (!Array.isArray(body.topics)) throw new Error("The server returned invalid topics.");
-  const topics = body.topics.map((entry) => {
-    const item = record(entry, "topic");
-    return { topic: text(item.topic, "topic name"), count: count(item.count, "topic count") };
+  if (!isRecord(payload) || !isRecord(payload.sentiment) || !Array.isArray(payload.topics)) {
+    throw new Error("The server returned an invalid feedback summary.");
+  }
+
+  const total = parseCount(payload.total, "feedback total");
+  const sentiment = {
+    positive: parseCount(payload.sentiment.positive, "positive count"),
+    neutral: parseCount(payload.sentiment.neutral, "neutral count"),
+    negative: parseCount(payload.sentiment.negative, "negative count"),
+  };
+  if (sentiment.positive + sentiment.neutral + sentiment.negative !== total) {
+    throw new Error("The server returned a sentiment split that does not match the feedback total.");
+  }
+
+  const seenTopics = new Set<string>();
+  const topics = payload.topics.map((value) => {
+    if (!isRecord(value)) throw new Error("The server returned an invalid feedback topic.");
+    const topic = parseText(value.topic, "feedback topic");
+    const count = parseCount(value.count, "topic count");
+    if (count > total || seenTopics.has(topic)) {
+      throw new Error("The server returned an inconsistent feedback topic count.");
+    }
+    seenTopics.add(topic);
+    return { topic, count };
   });
-  return { total: count(body.total, "feedback total"), sentiment, topics };
+
+  return { total, sentiment, topics };
 }
 
 export function parseFeedbackTopicItems(payload: unknown): FeedbackTopicItems {
-  const body = record(payload, "topic feedback response");
-  if (!Array.isArray(body.items)) throw new Error("The server returned invalid feedback rows.");
-  const items = body.items.map((entry) => {
-    const item = record(entry, "feedback row");
-    const id = item.feedback_id;
-    if (typeof id !== "string" && typeof id !== "number") {
+  if (!isRecord(payload) || !Array.isArray(payload.items)) {
+    throw new Error("The server returned an invalid topic feedback response.");
+  }
+  const topic = parseText(payload.topic, "feedback topic");
+  const total = parseCount(payload.total, "topic total");
+  const items = payload.items.map((value) => {
+    if (!isRecord(value)) throw new Error("The server returned an invalid feedback row.");
+    const valueId = value.feedback_id;
+    let feedbackId: string | number;
+    if (typeof valueId === "string" && valueId.trim() !== "") {
+      feedbackId = valueId;
+    } else if (typeof valueId === "number" && Number.isSafeInteger(valueId) && valueId > 0) {
+      feedbackId = valueId;
+    } else {
       throw new Error("The server returned an invalid feedback id.");
     }
-    const rating = item.rating;
-    if (rating !== null && rating !== undefined && typeof rating !== "number") {
-      throw new Error("The server returned an invalid rating.");
-    }
-    const sentiment = item.sentiment;
-    if (
-      sentiment !== null
-      && sentiment !== undefined
-      && !SENTIMENTS.includes(sentiment as Sentiment)
+    const valueRating = value.rating;
+    let rating: number | null;
+    if (valueRating === null) {
+      rating = null;
+    } else if (
+      typeof valueRating === "number" &&
+      Number.isInteger(valueRating) &&
+      valueRating >= 1 &&
+      valueRating <= 5
     ) {
-      throw new Error("The server returned an invalid sentiment.");
+      rating = valueRating;
+    } else {
+      throw new Error("The server returned an invalid feedback rating.");
     }
     return {
-      feedback_id: id,
-      feedback_date: text(item.feedback_date, "feedback date"),
-      review_text: text(item.review_text, "review text"),
-      rating: (rating as number | null | undefined) ?? null,
-      sentiment: (sentiment as Sentiment | null | undefined) ?? null,
+      feedback_id: feedbackId,
+      feedback_date: parseText(value.feedback_date, "feedback date"),
+      review_text: parseText(value.review_text, "feedback text"),
+      rating,
+      sentiment: parseSentiment(value.sentiment),
     };
   });
-  return { topic: text(body.topic, "topic name"), total: count(body.total, "topic total"), items };
+  if (items.length > total) {
+    throw new Error("The server returned more feedback rows than the topic total.");
+  }
+  return { topic, total, items };
 }

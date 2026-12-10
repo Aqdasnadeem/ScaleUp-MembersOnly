@@ -4,20 +4,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useBusiness } from "@/hooks/useBusiness";
-import { getAnomalies, runAnomalyDetection } from "@/lib/api";
+import { getAnomalies } from "@/lib/api";
 import type { AnomaliesResponse, Anomaly, AnomalyType } from "@/lib/anomalies";
 import { formatDate } from "@/lib/date";
-import Skeleton from "@/components/Skeleton";
-import { useAsyncAction } from "@/hooks/useAsyncAction";
-import Button from "@/components/Button";
-
-function AnomalyListSkeleton() {
-  return (
-    <div className="space-y-3" role="status" aria-label="Loading anomalies">
-      {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-20 w-full rounded-2xl bg-[#354261]" />)}
-    </div>
-  );
-}
 
 type Range = { start: string; end: string };
 type Filter = "all" | AnomalyType;
@@ -64,7 +53,7 @@ function EvidenceChart({ item, currency, dateFormat }: { item: Anomaly; currency
         <table className="mt-3 w-full text-left">
           <caption className="sr-only">Evidence values for {item.metric}</caption>
           <thead><tr className="border-b border-[#8290A8]"><th scope="col" className="py-2">Date</th><th scope="col" className="py-2 text-right">Recorded value</th></tr></thead>
-          <tbody>{item.evidence.map((point, index) => <tr key={`${point.date}-${index}`} className="border-b border-[#53617A]"><td className="py-2">{formatDate(point.date, dateFormat)}</td><td className="py-2 text-right">{formatValue(point.value, item.unit, currency)}</td></tr>)}</tbody>
+          <tbody>{item.evidence.map((point) => <tr key={point.date} className="border-b border-[#53617A]"><td className="py-2">{formatDate(point.date, dateFormat)}</td><td className="py-2 text-right">{formatValue(point.value, item.unit, currency)}</td></tr>)}</tbody>
         </table>
       </details>
     </div>
@@ -89,22 +78,20 @@ function AnomalyRow({ item, currency, dateFormat }: { item: Anomaly; currency: s
   );
 }
 
-function Results({ range, filter, currency, dateFormat, onLoadingChange }: { range: Range; filter: Filter; currency: string; dateFormat: string; onLoadingChange?: (loading: boolean) => void }) {
+function Results({ range, filter, currency, dateFormat }: { range: Range; filter: Filter; currency: string; dateFormat: string }) {
   const [data, setData] = useState<AnomaliesResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    onLoadingChange?.(true);
     getAnomalies(range.start, range.end)
       .then((result) => { if (active) setData(result); })
-      .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load anomalies."); })
-      .finally(() => { if (active) onLoadingChange?.(false); });
+      .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load anomalies."); });
     return () => { active = false; };
-  }, [range.start, range.end, onLoadingChange]);
+  }, [range.start, range.end]);
 
   if (error) return <p className="rounded-xl border border-[#8B2F2F] bg-white p-4 text-sm text-[#8B2F2F]" role="alert">Unable to load anomalies: {error}</p>;
-  if (!data) return <AnomalyListSkeleton />;
+  if (!data) return <p className="text-sm text-[#1B2540]" role="status">Loading anomalies…</p>;
   const filtered = data.anomalies.filter((item) => filter === "all" || item.type === filter);
   if (!filtered.length) return <p className="rounded-xl border border-[#D5C3A5] bg-white p-5 text-sm text-[#1B2540]">No anomalies found for this type and date range. Anomalies require sufficient recorded comparison data.</p>;
   return <ul className="space-y-3">{filtered.map((item) => <AnomalyRow key={item.id} item={item} currency={currency} dateFormat={dateFormat} />)}</ul>;
@@ -116,19 +103,6 @@ export default function AnomaliesList() {
   const [draft, setDraft] = useState<Range>(range);
   const [filter, setFilter] = useState<Filter>("all");
   const [rangeError, setRangeError] = useState("");
-  const [refreshToken, setRefreshToken] = useState(0);
-  const [detectError, setDetectError] = useState("");
-  const [resultsLoading, setResultsLoading] = useState(false);
-
-  const { run: runDetection, loading: detecting } = useAsyncAction(async () => {
-    setDetectError("");
-    try {
-      await runAnomalyDetection();
-      setRefreshToken((current) => current + 1);
-    } catch (reason) {
-      setDetectError(reason instanceof Error ? reason.message : "Unable to run detection.");
-    }
-  });
 
   function applyRange(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -145,17 +119,13 @@ export default function AnomaliesList() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div><h1 className="text-2xl font-bold text-[#1B2540] sm:text-3xl">Anomalies</h1>
           <p className="mt-1 text-sm text-[#46516A]">Explore unusual changes and the recorded evidence behind them.</p></div>
-        <div className="flex flex-wrap gap-3">
-          <Button loading={detecting} onClick={() => void runDetection()}>Run detection</Button>
-          <Link href="/upload" className="inline-flex min-h-11 items-center rounded-xl bg-[#1B2540] px-5 py-3 text-sm font-bold text-[#F7F3EC] hover:bg-[#293655]">Upload data</Link>
-        </div>
+        <Link href="/upload" className="inline-flex min-h-11 items-center rounded-xl bg-[#1B2540] px-5 py-3 text-sm font-bold text-[#F7F3EC] hover:bg-[#293655]">Upload data</Link>
       </header>
-      {detectError && <p role="alert" className="text-sm text-[#8B2F2F]">{detectError}</p>}
       <p className="text-sm text-[#46516A]">Local on-demand comparisons flag changes of at least 50%; this is not the official scheduled anomaly job. A zero reference or insufficient history cannot produce a percentage.</p>
       <form onSubmit={applyRange} className="flex flex-wrap items-end gap-3">
         <label className="text-sm font-semibold text-[#1B2540]">From<input type="date" required min="2000-01-01" value={draft.start} onChange={(event) => setDraft({ ...draft, start: event.target.value })} className="mt-1 block rounded-lg border border-[#8290A8] bg-white px-3 py-2" /></label>
         <label className="text-sm font-semibold text-[#1B2540]">To<input type="date" required min="2000-01-01" value={draft.end} onChange={(event) => setDraft({ ...draft, end: event.target.value })} className="mt-1 block rounded-lg border border-[#8290A8] bg-white px-3 py-2" /></label>
-        <button type="submit" disabled={resultsLoading} className="min-h-11 rounded-lg bg-[#1B2540] px-4 py-2 text-sm font-bold text-[#F7F3EC] disabled:opacity-60 disabled:cursor-wait">Apply dates</button>
+        <button type="submit" className="min-h-11 rounded-lg bg-[#1B2540] px-4 py-2 text-sm font-bold text-[#F7F3EC]">Apply dates</button>
       </form>
       {rangeError && <p role="alert" className="text-sm text-[#8B2F2F]">{rangeError}</p>}
       <div className="flex flex-wrap gap-2" aria-label="Filter anomalies by type">
@@ -166,10 +136,10 @@ export default function AnomaliesList() {
           </button>
         ))}
       </div>
-      {loading ? <AnomalyListSkeleton />
+      {loading ? <p role="status" className="text-sm text-[#1B2540]">Loading business settings…</p>
         : error ? <p role="alert" className="text-sm text-[#8B2F2F]">Unable to load business settings.</p>
         : !business ? <p className="text-sm text-[#1B2540]">Sign in to view anomalies.</p>
-        : <Results key={`${range.start}:${range.end}:${refreshToken}`} range={range} filter={filter} currency={business.currency} dateFormat={business.date_format} onLoadingChange={setResultsLoading} />}
+        : <Results key={`${range.start}:${range.end}`} range={range} filter={filter} currency={business.currency} dateFormat={business.date_format} />}
     </div>
   );
 }

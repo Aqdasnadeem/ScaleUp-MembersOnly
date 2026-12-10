@@ -1,11 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useBusiness } from "@/hooks/useBusiness";
-import { ApiError, getFeedbackByTopic, getFeedbackSummary } from "@/lib/api";
-import { formatDate } from "@/lib/date";
-import type { FeedbackSummary, FeedbackTopicItems, Sentiment } from "@/lib/feedback";
+import {
+  FeedbackApiError,
+  getFeedbackByTopic,
+  getFeedbackSummary,
+} from "@/lib/feedback-api";
+import type {
+  FeedbackSummary,
+  FeedbackTopicItems,
+  Sentiment,
+} from "@/lib/feedback";
 
 const SENTIMENT_STYLE: Record<Sentiment, { label: string; bar: string }> = {
   positive: { label: "Positive", bar: "bg-[#2F7D5B]" },
@@ -14,19 +20,24 @@ const SENTIMENT_STYLE: Record<Sentiment, { label: string; bar: string }> = {
 };
 const SENTIMENT_ORDER: Sentiment[] = ["positive", "neutral", "negative"];
 const FEEDBACK_PAGE_SIZE = 100;
-
 const cardClass = "rounded-2xl border border-[#354261] bg-[#1B2540] p-5 text-[#F7F3EC] shadow-sm sm:p-6";
 
 function errorMessage(reason: unknown, fallback: string): string {
-  return reason instanceof ApiError || reason instanceof Error ? reason.message : fallback;
+  return reason instanceof FeedbackApiError || reason instanceof Error
+    ? reason.message
+    : fallback;
 }
 
 function percent(part: number, total: number): string {
   return total === 0 ? "0%" : `${Math.round((part / total) * 100)}%`;
 }
 
+function formatFeedbackDate(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : value;
+}
+
 export default function FeedbackInsights() {
-  const { business, error: businessError } = useBusiness();
   const [summary, setSummary] = useState<FeedbackSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -37,10 +48,12 @@ export default function FeedbackInsights() {
   const [rowsLoading, setRowsLoading] = useState(false);
   const [rowsError, setRowsError] = useState<string | null>(null);
   const [rowsReloadKey, setRowsReloadKey] = useState(0);
+  const rowsRequestId = useRef(0);
 
   useEffect(() => {
-    if (!business) return;
     let active = true;
+    setLoading(true);
+    setError(null);
     getFeedbackSummary()
       .then((response) => {
         if (active) setSummary(response);
@@ -54,10 +67,11 @@ export default function FeedbackInsights() {
     return () => {
       active = false;
     };
-  }, [business, reloadKey]);
+  }, [reloadKey]);
 
   useEffect(() => {
     if (!selected) return;
+    const requestId = ++rowsRequestId.current;
     let active = true;
     getFeedbackByTopic(selected, { limit: FEEDBACK_PAGE_SIZE })
       .then((response) => {
@@ -67,7 +81,7 @@ export default function FeedbackInsights() {
         if (active) setRowsError(errorMessage(reason, "Unable to load feedback for this topic."));
       })
       .finally(() => {
-        if (active) setRowsLoading(false);
+        if (active && requestId === rowsRequestId.current) setRowsLoading(false);
       });
     return () => {
       active = false;
@@ -76,13 +90,14 @@ export default function FeedbackInsights() {
 
   function selectTopic(topic: string) {
     if (topic === selected) return;
+    rowsRequestId.current += 1;
     setRows(null);
     setRowsError(null);
     setRowsLoading(true);
     setSelected(topic);
   }
 
-  function retry() {
+  function retrySummary() {
     setError(null);
     setLoading(true);
     setSummary(null);
@@ -90,6 +105,7 @@ export default function FeedbackInsights() {
   }
 
   function retryTopic() {
+    rowsRequestId.current += 1;
     setRows(null);
     setRowsError(null);
     setRowsLoading(true);
@@ -98,25 +114,31 @@ export default function FeedbackInsights() {
 
   function loadMoreRows() {
     if (!selected || !rows || rowsLoading || rows.items.length >= rows.total) return;
+    const requestId = ++rowsRequestId.current;
+    const topic = selected;
     setRowsLoading(true);
     setRowsError(null);
-    getFeedbackByTopic(selected, { limit: FEEDBACK_PAGE_SIZE, offset: rows.items.length })
+    getFeedbackByTopic(topic, {
+      limit: FEEDBACK_PAGE_SIZE,
+      offset: rows.items.length,
+    })
       .then((response) => {
+        if (requestId !== rowsRequestId.current) return;
         setRows((current) => current && current.topic === response.topic
           ? { ...response, items: [...current.items, ...response.items] }
           : current);
       })
       .catch((reason: unknown) => {
-        setRowsError(errorMessage(reason, "Unable to load more feedback for this topic."));
+        if (requestId === rowsRequestId.current) {
+          setRowsError(errorMessage(reason, "Unable to load more feedback for this topic."));
+        }
       })
       .finally(() => {
-        setRowsLoading(false);
+        if (requestId === rowsRequestId.current) setRowsLoading(false);
       });
   }
 
-  const dateFormat = business?.date_format;
   const total = summary?.total ?? 0;
-  const failure = businessError ?? error;
 
   return (
     <div className="space-y-6 pb-12">
@@ -130,18 +152,18 @@ export default function FeedbackInsights() {
         </Link>
       </header>
 
-      {failure ? (
+      {error ? (
         <div role="alert" className="rounded-xl border border-[#B5483F] bg-[#FBEDEB] p-4 text-sm text-[#5C1F1A]">
           <p className="font-semibold">Feedback insights could not be loaded.</p>
-          <p className="mt-1">{failure}</p>
-          <button type="button" onClick={retry} className="mt-3 min-h-11 rounded-lg bg-[#1B2540] px-4 text-sm font-bold text-[#F7F3EC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#72571F]">
+          <p className="mt-1">{error}</p>
+          <button type="button" onClick={retrySummary} className="mt-3 min-h-11 rounded-lg bg-[#1B2540] px-4 text-sm font-bold text-[#F7F3EC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#72571F]">
             Try again
           </button>
         </div>
       ) : loading || !summary ? (
-        <div role="status" className="rounded-xl border border-[#D8DCE6] bg-white p-6 text-sm text-[#46516A]">
-          Loading feedback insights…
-        </div>
+        <p role="status" className="rounded-xl border border-[#D8DCE6] bg-white p-6 text-sm text-[#46516A]">
+          Loading feedback insights...
+        </p>
       ) : total === 0 ? (
         <div className="rounded-2xl border border-dashed border-[#8290A8] bg-white p-8 text-center">
           <h2 className="text-lg font-bold text-[#1B2540]">No feedback yet</h2>
@@ -219,7 +241,7 @@ export default function FeedbackInsights() {
                   Select a topic to view the reviews that mention it.
                 </p>
               ) : rowsLoading && !rows ? (
-                <p role="status" className="mt-5 text-sm text-[#D8DCE6]">Loading feedback…</p>
+                <p role="status" className="mt-5 text-sm text-[#D8DCE6]">Loading feedback...</p>
               ) : rowsError && !rows ? (
                 <div role="alert" className="mt-5 rounded-xl border border-[#B5483F] bg-[#FBEDEB] p-4 text-sm text-[#5C1F1A]">
                   {rowsError}
@@ -241,17 +263,15 @@ export default function FeedbackInsights() {
                       <li key={item.feedback_id} className="rounded-xl border border-[#53617A] bg-[#25314E] p-4">
                         <p className="text-sm leading-6">{item.review_text}</p>
                         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#D8DCE6]">
-                          <span>{formatDate(item.feedback_date, dateFormat)}</span>
+                          <span>{formatFeedbackDate(item.feedback_date)}</span>
                           {item.rating !== null && <span>Rating: {item.rating}/5</span>}
-                          {item.sentiment && <span>{SENTIMENT_STYLE[item.sentiment].label}</span>}
+                          <span>{SENTIMENT_STYLE[item.sentiment].label}</span>
                         </p>
                       </li>
                     ))}
                   </ul>
                   {rowsError && (
-                    <p role="alert" className="mt-4 text-sm text-[#F2B8B3]">
-                      {rowsError}
-                    </p>
+                    <p role="alert" className="mt-4 text-sm text-[#F2B8B3]">{rowsError}</p>
                   )}
                   {rows.items.length < rows.total && (
                     <button
@@ -260,7 +280,7 @@ export default function FeedbackInsights() {
                       disabled={rowsLoading}
                       className="mt-4 min-h-11 rounded-lg border border-[#8290A8] px-4 text-sm font-bold disabled:cursor-wait disabled:opacity-60"
                     >
-                      {rowsLoading ? "Loading…" : "Load more feedback"}
+                      {rowsLoading ? "Loading..." : "Load more feedback"}
                     </button>
                   )}
                 </>

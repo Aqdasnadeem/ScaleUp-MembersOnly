@@ -6,7 +6,6 @@ import Header from "./Header";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useSidebarPreference } from "@/hooks/useSidebarPreference";
-import { useDelayedLoading } from "@/hooks/useDelayedLoading";
 import { getRole, getToken } from "@/lib/api";
 
 const subscribeNoop = () => () => {};
@@ -34,32 +33,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useSidebarPreference();
   const mobileMenuWasOpen = useRef(false);
   const isAllowed = !isProtectedPage || hasToken;
-  const [isNavigating, setIsNavigating] = useState(false);
-  const [navigationStartPathname, setNavigationStartPathname] = useState<string | null>(null);
-  // Derived at render time, not reset from an effect: once the route actually changes, the
-  // navigation this click started is over, regardless of whether anything has reset `isNavigating`.
-  const stillNavigating = isNavigating && navigationStartPathname === pathname;
-  const showRouteProgress = useDelayedLoading(stillNavigating);
-
-  const handleNavClickCapture = (event: React.MouseEvent<HTMLElement>) => {
-    if (!(event.target instanceof Element)) return;
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-
-    const link = event.target.closest<HTMLAnchorElement>("a[href]");
-    if (!link) return;
-
-    let destination: URL;
-    try {
-      destination = new URL(link.href);
-    } catch {
-      return;
-    }
-    if (destination.origin !== window.location.origin) return;
-    if (destination.pathname === pathname) return;
-
-    setNavigationStartPathname(pathname);
-    setIsNavigating(true);
-  };
 
   const prefetchRouteOnIntent = (
     event: React.PointerEvent<HTMLElement> | React.FocusEvent<HTMLElement>,
@@ -89,21 +62,22 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    const homeFor = () => (getRole() === "super_admin" ? "/admin" : "/dashboard");
+    const home = getRole() === "super_admin" ? "/admin" : "/dashboard";
     if (pathname === "/" && getToken()) {
-      router.replace(homeFor());
+      router.replace(home);
     } else if (isProtectedPage) {
       if (!getToken()) {
         const returnTo = `${window.location.pathname}${window.location.search}`;
         router.replace(`/login?next=${encodeURIComponent(returnTo)}`);
       } else if (pathname.startsWith("/admin") && getRole() !== "super_admin") {
-        // UX only: the real protection is the 403 every /admin API route already returns.
         router.replace("/dashboard");
+      } else if (!pathname.startsWith("/admin") && getRole() === "super_admin") {
+        router.replace("/admin");
       }
     } else if (isAuthPage && getToken()) {
-      router.replace(homeFor());
+      router.replace(home);
     } else if (isDemoPage && getToken()) {
-      router.replace(homeFor());
+      router.replace(home);
     }
   }, [isAuthPage, isDemoPage, isProtectedPage, pathname, router]);
 
@@ -148,13 +122,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       className="flex min-h-screen bg-[#F6F1E8] text-[#1F2A44]"
       onPointerOver={prefetchRouteOnIntent}
       onFocusCapture={prefetchRouteOnIntent}
-      onClickCapture={handleNavClickCapture}
     >
-      {showRouteProgress && (
-        <div aria-hidden="true" className="fixed left-0 top-0 z-[100] h-1 w-full overflow-hidden bg-transparent">
-          <div className="route-progress-bar h-full w-1/3 bg-[#C6A75E]" />
-        </div>
-      )}
       {isMobileMenuOpen && (
         <button
           type="button"
@@ -167,6 +135,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         isMobileOpen={isMobileMenuOpen}
         isCollapsed={isSidebarCollapsed}
         onNavigate={() => setIsMobileMenuOpen(false)}
+        onSidebarToggle={() => setIsSidebarCollapsed((isCollapsed) => !isCollapsed)}
         businessName="Your business"
         isDemo={false}
       />
@@ -174,8 +143,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <Header
           isMobileMenuOpen={isMobileMenuOpen}
           onMenuClick={() => setIsMobileMenuOpen((isOpen) => !isOpen)}
-          isSidebarCollapsed={isSidebarCollapsed}
-          onSidebarToggle={() => setIsSidebarCollapsed((isCollapsed) => !isCollapsed)}
         />
         <main className="flex-1 p-6 md:p-8 max-w-7xl w-full mx-auto overflow-y-auto">
           {children}

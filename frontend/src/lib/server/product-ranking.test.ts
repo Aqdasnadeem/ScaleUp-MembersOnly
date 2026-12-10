@@ -7,7 +7,6 @@ const response = {
   end_date: "2026-03-11",
   previous_start_date: "2026-03-08",
   previous_end_date: "2026-03-09",
-  products_without_cost: 1,
   products: [
     { product_id: 1, product_key: "A", product_name: "Pen", gross_revenue: 20, previous_gross_revenue: 10, margin_percent: 60 },
     { product_id: 2, product_key: "B", product_name: "Cap", gross_revenue: 5, previous_gross_revenue: 0 },

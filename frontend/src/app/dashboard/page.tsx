@@ -1,5 +1,5 @@
-import SalesAnalyticsDashboard from "@/components/SalesAnalyticsDashboard";
+import BusinessOverview from "@/components/BusinessOverview";
 
 export default function DashboardPage() {
-  return <SalesAnalyticsDashboard />;
+  return <BusinessOverview />;
 }

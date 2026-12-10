@@ -12,3 +12,7 @@ sentence-transformers==5.1.0
 # tests
 pytest>=8
 httpx>=0.27
+
+# P2-39 agent
+langgraph>=0.2,<2
+langchain-ollama>=0.2,<2

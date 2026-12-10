@@ -13,10 +13,10 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-[#1F2A44] text-white hover:bg-[#2B3A5E] focus-visible:outline-[#88682A]",
+  primary: "bg-[#1F2A44] text-white shadow-sm hover:bg-[#2B3A5E] active:bg-[#131A2B] focus-visible:outline-[#88682A]",
   gold: "bg-[#C6A75E] text-[#1F2A44] hover:bg-[#E0C788] focus-visible:outline-[#88682A]",
-  secondary: "border border-[#D5C3A5] bg-white text-[#1F2A44] hover:bg-[#FAF6EF] focus-visible:outline-[#88682A]",
-  dangerOutline: "border border-rose-300 text-rose-700 hover:bg-rose-50 focus-visible:outline-rose-400",
+  secondary: "border border-[#D5C3A5] bg-white text-[#1F2A44] shadow-sm hover:border-[#C6A75E] hover:bg-[#FAF6EF] active:bg-[#F6F1E8] focus-visible:outline-[#88682A]",
+  dangerOutline: "border border-rose-300 bg-white text-rose-800 hover:bg-rose-50 active:bg-rose-100 focus-visible:outline-rose-400",
   dangerSolid: "bg-rose-700 text-white hover:bg-rose-800 focus-visible:outline-rose-400",
 };
 

@@ -6,7 +6,6 @@ import { getExpenseCategories, getExpenseEntries } from "@/lib/api";
 import { formatDate } from "@/lib/date";
 import type { ExpenseCategoriesResponse, ExpenseCategory, ExpenseEntriesResponse } from "@/lib/expenses";
 import { useBusiness } from "@/hooks/useBusiness";
-import Skeleton from "@/components/Skeleton";
 
 function currentMonth(): string {
   const now = new Date();
@@ -35,11 +34,7 @@ function Entries({ month, category, currency, dateFormat }: {
   }, [month, category]);
 
   if (error) return <p className="mt-4 text-sm" role="alert">Unable to load entries: {error}</p>;
-  if (!data) return (
-    <div className="mt-4 space-y-2" role="status" aria-label="Loading entries">
-      {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-8 w-full bg-[#354261]" />)}
-    </div>
-  );
+  if (!data) return <p className="mt-4 text-sm" role="status">Loading entries…</p>;
   if (data.entries.length === 0) return <p className="mt-4 text-sm">No entries in this category for the selected month.</p>;
   return (
     <div className="mt-4 overflow-x-auto">
@@ -74,23 +69,13 @@ function CategoryRow({ item, month, currency, dateFormat }: {
     <li className="border-b border-[#53617A] py-4 last:border-b-0">
       <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
         className="flex min-h-11 w-full flex-wrap items-center justify-between gap-3 rounded-lg px-2 py-2 text-left hover:bg-[#293655] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F7F3EC]">
-        <span className="flex flex-wrap items-center gap-2">
-          <span className="font-bold">{item.category}</span>
-          {item.unusual_increase && (
-            <span role="status" className="rounded-full bg-[#8B2F2F] px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-[#F7F3EC]">
-              Unusual increase
-            </span>
-          )}
-        </span>
+        <span className="font-bold">{item.category}</span>
         <span className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
           <span>{currencyAmount(item.total, currency)}</span>
           <span>{change} vs last month</span>
           <span aria-hidden="true">{expanded ? "−" : "+"}</span>
         </span>
       </button>
-      {item.unusual_increase && item.anomaly_explanation && (
-        <p className="mt-2 px-2 text-sm text-[#8B2F2F]">{item.anomaly_explanation}</p>
-      )}
       {expanded && <Entries month={month} category={item.category} currency={currency} dateFormat={dateFormat} />}
     </li>
   );
@@ -109,11 +94,7 @@ function CategoryList({ month, currency, dateFormat }: { month: string; currency
   }, [month]);
 
   if (error) return <p className="mt-5 text-sm" role="alert">Unable to load expenses: {error}</p>;
-  if (!data) return (
-    <div className="mt-5 space-y-2.5" role="status" aria-label="Loading expenses">
-      {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-12 w-full bg-[#354261]" />)}
-    </div>
-  );
+  if (!data) return <p className="mt-5 text-sm" role="status">Loading expenses…</p>;
   return (
     <>
       <p className="mt-2 text-sm text-[#D8DCE6]">Comparing {data.month} with {data.previous_month}. N/A means the previous total was zero.</p>
@@ -148,11 +129,7 @@ export default function ExpensesAnalytics() {
             <input type="month" value={month} min="0002-01" max="9998-12" onChange={(event) => setMonth(event.target.value)} className="ml-3 rounded-lg border border-[#8290A8] bg-[#F7F3EC] px-3 py-2 text-[#1B2540]" />
           </label>
         </div>
-        {loading ? (
-          <div className="mt-5 space-y-2.5" role="status" aria-label="Loading business settings">
-            {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-12 w-full bg-[#354261]" />)}
-          </div>
-        )
+        {loading ? <p className="mt-5 text-sm" role="status">Loading business settings…</p>
           : error ? <p className="mt-5 text-sm" role="alert">Unable to load business settings.</p>
           : !business ? <p className="mt-5 text-sm">Sign in to view expenses.</p>
           : !month ? <p className="mt-5 text-sm">Select a month to view expenses.</p>

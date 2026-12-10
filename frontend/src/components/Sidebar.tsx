@@ -18,8 +18,9 @@ import {
   TrendingUp,
   MessageSquareText,
   Search,
-  Building2,
+  Menu,
   X,
+  Building2,
 } from "lucide-react";
 import ScaleUpLogo from "@/components/ScaleUpLogo";
 import { useRouter } from "next/navigation";
@@ -31,6 +32,7 @@ interface SidebarProps {
   isMobileOpen: boolean;
   isCollapsed: boolean;
   onNavigate: () => void;
+  onSidebarToggle: () => void;
   businessName: string;
   isDemo: boolean;
   isPreview?: boolean;
@@ -53,7 +55,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
       { name: "Upload data", href: "/upload", icon: UploadCloud },
-      { name: "Ask the assistant", href: "/agent", icon: BotMessageSquare, planned: true },
+      { name: "Ask the assistant", href: "/agent", icon: BotMessageSquare },
       { name: "History", href: "/history", icon: History },
       { name: "Profile", href: "/profile", icon: UserRound },
     ],
@@ -77,26 +79,19 @@ const NAV_GROUPS: NavGroup[] = [
 ];
 
 const ADMIN_NAV_GROUPS: NavGroup[] = [
-  {
-    groupName: "Platform",
-    items: [
-      { name: "Overview", href: "/admin", icon: LayoutDashboard },
-      { name: "Businesses", href: "/admin/businesses", icon: Building2 },
-      { name: "Users", href: "/admin/users", icon: UserRound },
-    ],
-  },
+  { groupName: "Platform", items: [
+    { name: "Overview", href: "/admin", icon: LayoutDashboard },
+    { name: "Businesses", href: "/admin/businesses", icon: Building2 },
+    { name: "Users", href: "/admin/users", icon: UserRound },
+  ] },
 ];
 
-export default function Sidebar({ isMobileOpen, isCollapsed, onNavigate, businessName: fallbackName, isPreview = false }: SidebarProps) {
+export default function Sidebar({ isMobileOpen, isCollapsed, onNavigate, onSidebarToggle, businessName: fallbackName, isPreview = false }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const isAdmin = !isPreview && getRole() === "super_admin";
-  // A super admin has no business and GET /auth/me is a business-only route (403 for admins),
-  // so skip that fetch entirely for an admin session.
   const { business } = useBusiness(!isPreview && !isAdmin);
-  const businessName = isAdmin ? "Platform admin" : (business?.business_name ?? fallbackName);
-  const plan = business?.plan;
-  const navGroups = isAdmin ? ADMIN_NAV_GROUPS : NAV_GROUPS;
+  const businessName = isAdmin ? "Platform admin" : business?.business_name ?? fallbackName;
 
   const initials = businessName
     .trim()
@@ -120,35 +115,36 @@ export default function Sidebar({ isMobileOpen, isCollapsed, onNavigate, busines
     >
       {/* Brand Header */}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className={`border-b border-[#2D3D60] bg-[#131A2B]/70 ${isCollapsed ? "p-3" : "px-4 py-3"}`}>
-          <div className="flex items-center justify-between gap-2">
-            <Link href="/" onClick={onNavigate} className={`flex items-center gap-3 group ${isCollapsed ? "lg:justify-center" : ""}`}>
-              <ScaleUpLogo size="md" preload />
-              {!isCollapsed && (
-                <span className="text-2xl font-extrabold text-white tracking-wide">ScaleUp</span>
-              )}
-            </Link>
-            <button
-              type="button"
-              onClick={onNavigate}
-              aria-label="Close menu"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#E8DCC8] transition-colors hover:bg-[#2B3A5E] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E0C788] lg:hidden"
-            >
-              <X className="h-5 w-5" aria-hidden="true" />
-            </button>
-          </div>
+        <div className={`flex items-center justify-between gap-2 border-b border-[#2D3D60] bg-[#131A2B]/70 ${isCollapsed ? "p-3 lg:flex-col" : "px-4 py-3"}`}>
+          <Link href="/" onClick={onNavigate} className={`flex items-center gap-3 group ${isCollapsed ? "lg:justify-center" : ""}`}>
+            <ScaleUpLogo size="md" preload />
+            {!isCollapsed && (
+              <span className="text-2xl font-extrabold text-white tracking-wide">ScaleUp</span>
+            )}
+          </Link>
+          <button
+            type="button"
+            onClick={onSidebarToggle}
+            aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-controls="primary-navigation"
+            aria-expanded={!isCollapsed}
+            className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#E8DCC8] transition-colors hover:bg-[#2B3A5E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E0C788] lg:inline-flex"
+          >
+            {isCollapsed ? <Menu aria-hidden="true" className="h-5 w-5" /> : <X aria-hidden="true" className="h-5 w-5" />}
+          </button>
         </div>
 
         {/* Navigation Sections */}
         <nav id="primary-navigation" aria-label="Primary navigation" className="sidebar-navigation min-h-0 flex-1 overflow-y-auto px-3 py-3 space-y-2">
-          {navGroups.map((group) => (
+          {(isAdmin ? ADMIN_NAV_GROUPS : NAV_GROUPS).map((group) => (
             <div key={group.groupName} className="space-y-0.5">
               {!isCollapsed && <p className="px-3 py-1 text-[11px] font-bold tracking-widest uppercase text-[#E0C788]">
                 {group.groupName}
               </p>}
               {group.items.map((item) => {
+                // /admin is the overview root, so it must only match exactly.
                 const isActive = activePath === item.href
-                  || activePath.startsWith(`${item.href}/`);
+                  || (item.href !== "/admin" && activePath.startsWith(`${item.href}/`));
                 const Icon = item.icon;
 
                 return (
@@ -159,11 +155,11 @@ export default function Sidebar({ isMobileOpen, isCollapsed, onNavigate, busines
                     aria-current={isActive ? "page" : undefined}
                     aria-label={isCollapsed ? item.name : undefined}
                     title={isCollapsed ? item.name : undefined}
-                    className={`flex min-h-8 items-center justify-between rounded-lg px-3 py-1.5 text-[13px] leading-4 font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E0C788] ${
+                    className={`flex min-h-9 items-center justify-between rounded-lg px-3 py-2 text-[13px] leading-4 font-semibold transition-all duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E0C788] ${
                       isCollapsed ? "lg:justify-center lg:px-2" : ""} ${
                       isActive
-                        ? "bg-[#C6A75E] text-[#1F2A44] font-bold shadow-sm shadow-[#C6A75E]/30"
-                        : "text-[#E8DCC8] hover:text-white hover:bg-[#2B3A5E]"
+                        ? "bg-[#C6A75E] text-[#1F2A44] font-bold shadow-md shadow-[#C6A75E]/25"
+                        : "text-[#E8DCC8] hover:translate-x-0.5 hover:text-white hover:bg-[#2B3A5E]"
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-3">
@@ -201,51 +197,24 @@ export default function Sidebar({ isMobileOpen, isCollapsed, onNavigate, busines
         </nav>
       </div>
 
-      {!isAdmin && !isPreview && !isCollapsed && (
-        <div className="shrink-0 border-t border-[#2D3D60] px-4 py-2">
-          <Link
-            href="/billing"
-            onClick={onNavigate}
-            className="flex min-h-8 items-center justify-between rounded-lg px-2 py-1 text-xs font-bold hover:bg-[#2B3A5E]"
-          >
-            <span className={plan === "pro" ? "text-[#C6A75E]" : "text-[#E8DCC8]"}>
-              {plan === "pro" ? "Pro plan" : "Free plan"}
-            </span>
-            {plan !== "pro" && <span className="rounded-full border border-[#C6A75E]/40 px-2 py-0.5 text-[10px] uppercase tracking-wide text-[#E0C788]">Upgrade</span>}
-          </Link>
-        </div>
-      )}
-
       {/* Footer User Profile & Logout */}
       <div className={`relative z-10 shrink-0 border-t border-[#2D3D60] bg-[#131A2B] ${isCollapsed ? "p-2 lg:p-2" : "p-4"}`}>
         {null}
         <div className={`flex ${isCollapsed ? "flex-col items-center gap-1" : "items-center justify-between gap-2 px-1"}`}>
-          {isAdmin ? (
-            <div className={`flex min-w-0 items-center gap-2.5 overflow-hidden rounded-lg p-1 ${isCollapsed ? "h-10 w-10 shrink-0 justify-center p-0 lg:justify-center" : "flex-1"}`}>
-              <div className="w-8 h-8 shrink-0 rounded-full bg-[#C6A75E] flex items-center justify-center font-bold text-xs text-[#1F2A44] shadow-sm">
-                {initials}
-              </div>
-              {!isCollapsed && <div className="min-w-0 overflow-hidden leading-4">
-                <p className="truncate text-xs font-semibold text-[#E8DCC8]">Super Admin</p>
-                <p className="truncate text-[11px] text-[#E0C788]">{businessName}</p>
-              </div>}
+          <Link
+            href={isAdmin ? "/admin" : navigationHref("/profile")}
+            onClick={onNavigate}
+            className={`flex min-w-0 items-center gap-2.5 overflow-hidden rounded-lg p-1 hover:bg-[#2B3A5E] ${isCollapsed ? "h-10 w-10 shrink-0 justify-center p-0 lg:justify-center" : "flex-1"}`}
+            aria-label="Open profile"
+          >
+            <div className="w-8 h-8 shrink-0 rounded-full bg-[#C6A75E] flex items-center justify-center font-bold text-xs text-[#1F2A44] shadow-sm">
+              {initials}
             </div>
-          ) : (
-            <Link
-              href={navigationHref("/profile")}
-              onClick={onNavigate}
-              className={`flex min-w-0 items-center gap-2.5 overflow-hidden rounded-lg p-1 hover:bg-[#2B3A5E] ${isCollapsed ? "h-10 w-10 shrink-0 justify-center p-0 lg:justify-center" : "flex-1"}`}
-              aria-label="Open profile"
-            >
-              <div className="w-8 h-8 shrink-0 rounded-full bg-[#C6A75E] flex items-center justify-center font-bold text-xs text-[#1F2A44] shadow-sm">
-                {initials}
-              </div>
-              {!isCollapsed && <div className="min-w-0 overflow-hidden leading-4">
-                <p className="truncate text-xs font-semibold text-[#E8DCC8]">Business User</p>
-                <p className="truncate text-[11px] text-[#E0C788]">{businessName}</p>
-              </div>}
-            </Link>
-          )}
+            {!isCollapsed && <div className="min-w-0 overflow-hidden leading-4">
+              <p className="truncate text-xs font-bold text-white">{isAdmin ? "Super Admin" : "Business User"}</p>
+              <p className="truncate text-[11px] text-[#E0C788]">{businessName}</p>
+            </div>}
+          </Link>
 
           {isPreview ? (
             <Link
@@ -268,7 +237,7 @@ export default function Sidebar({ isMobileOpen, isCollapsed, onNavigate, busines
               }}
               title="Sign out"
               aria-label="Sign out"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg p-1.5 text-[#E8DCC8]/60 transition-colors hover:bg-[#2B3A5E] hover:text-[#C6A75E] disabled:opacity-50"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg p-1.5 text-[#E8DCC8] transition-colors hover:bg-[#2B3A5E] hover:text-[#E0C788] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E0C788] disabled:opacity-50"
             >
               <LogOut className="w-4 h-4" aria-hidden="true" />
             </button>

@@ -7,7 +7,6 @@ import { formatDate } from "@/lib/date";
 import { useBusiness } from "@/hooks/useBusiness";
 import type { InventoryProduct } from "@/lib/inventory";
 import InventoryHistoryChart from "@/components/InventoryHistoryChart";
-import Skeleton from "@/components/Skeleton";
 
 export default function InventoryProductDetails({ productId }: { productId: string }) {
   const { business } = useBusiness();
@@ -32,13 +31,7 @@ export default function InventoryProductDetails({ productId }: { productId: stri
       {error ? (
         <p className="rounded-xl border border-[#8B2F2F] bg-white p-4 text-sm text-[#8B2F2F]" role="alert">Unable to load product: {error}</p>
       ) : !product ? (
-        <div className="space-y-3 rounded-2xl border border-[#354261] bg-[#1B2540] p-6" role="status" aria-label="Loading product inventory">
-          <Skeleton className="h-7 w-1/2 bg-[#354261]" />
-          <Skeleton className="h-4 w-1/4 bg-[#354261]" />
-          <div className="mt-4 grid gap-5 sm:grid-cols-2">
-            {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full bg-[#354261]" />)}
-          </div>
-        </div>
+        <p className="text-sm text-[#1B2540]" role="status">Loading product inventory…</p>
       ) : (
         <section className="rounded-2xl border border-[#354261] bg-[#1B2540] p-6 text-[#F7F3EC]">
           <h1 className="text-2xl font-bold">{product.product_name}</h1>

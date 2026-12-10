@@ -9,7 +9,6 @@ import {
   type ProductSortKey,
   type SortDirection,
 } from "@/lib/product-ranking";
-import Skeleton from "@/components/Skeleton";
 
 const columns: Array<{ key: ProductSortKey; label: string }> = [
   { key: "product_name", label: "Product" },
@@ -67,20 +66,11 @@ export default function ProductRankingTable({
           Unable to load product rankings: {error}
         </p>
       ) : !data ? (
-        <div className="mt-5 space-y-2.5" role="status" aria-label="Loading product rankings">
-          <Skeleton className="h-4 w-1/3 bg-[#354261]" />
-          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-8 w-full bg-[#354261]" />)}
-        </div>
+        <p className="mt-5 text-sm" role="status">Loading product rankings…</p>
       ) : data.products.length === 0 ? (
         <p className="mt-5 text-sm">No product sales were found in either comparison period.</p>
       ) : (
-        <div className="mt-5">
-          {data.products_without_cost > 0 && (
-            <p className="mb-3 text-sm text-[#D8DCE6]">
-              {data.products_without_cost} product{data.products_without_cost === 1 ? "" : "s"} shown without a cost have margin N/A.
-            </p>
-          )}
-        <div className="overflow-x-auto">
+        <div className="mt-5 overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <caption className="sr-only">Product revenue and margin comparison. Select a column heading to sort.</caption>
             <thead>
@@ -115,7 +105,6 @@ export default function ProductRankingTable({
               ))}
             </tbody>
           </table>
-        </div>
         </div>
       )}
     </section>
