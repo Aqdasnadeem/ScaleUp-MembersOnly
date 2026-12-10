@@ -1,0 +1,207 @@
+"""Read-only agent tools for sales and inventory data."""
+
+from datetime import date
+from typing import Literal
+
+from fastapi import HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+
+from ..routes_sales import sales_kpis, revenue_trend
+from ..routes_products import product_ranking
+from ..routes_inventory_alerts import inventory_alerts
+from ..routes_inventory_history import inventory_history
+
+
+class ToolInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class SalesKpisInput(ToolInput):
+    date_from: date | None = None
+    date_to: date | None = None
+
+
+class RevenueTrendInput(ToolInput):
+    date_from: date | None = None
+    date_to: date | None = None
+    granularity: Literal["day", "month"] = "day"
+
+
+class TopProductsInput(ToolInput):
+    date_from: date | None = None
+    date_to: date | None = None
+    sort: Literal["revenue", "margin"] = "revenue"
+    limit: int = Field(default=5, ge=1, le=10)
+
+
+class InventoryAlertsInput(ToolInput):
+    pass
+
+
+class ProductStockHistoryInput(ToolInput):
+    product_id: int = Field(ge=1)
+
+
+def _validate_date_range(args):
+    if (
+        args.date_from is not None
+        and args.date_to is not None
+        and args.date_from > args.date_to
+    ):
+        raise ValueError("date_from must not be after date_to")
+
+
+def _date_range(result, key="range"):
+    date_range = result.get(key) or {}
+    return {
+        "from": date_range.get("from"),
+        "to": date_range.get("to"),
+    }
+
+
+def _call_route(route, **kwargs):
+    try:
+        return route(**kwargs)
+    except HTTPException as exc:
+        raise ValueError(str(exc.detail)) from exc
+
+
+def get_sales_kpis(conn, business_id, args: SalesKpisInput) -> dict:
+    """Return business sales KPIs for the requested date range."""
+    _validate_date_range(args)
+
+    result = _call_route(
+        sales_kpis,
+        conn=conn,
+        biz=business_id,
+        date_from=args.date_from,
+        date_to=args.date_to,
+    )
+
+    return {
+        "data": result,
+        "evidence": [
+            {
+                "source_table": "sales",
+                "date_range": _date_range(result),
+            }
+        ],
+    }
+
+
+def get_revenue_trend(conn, business_id, args: RevenueTrendInput) -> dict:
+    """Return daily or monthly business revenue trend."""
+    _validate_date_range(args)
+
+    result = _call_route(
+        revenue_trend,
+        conn=conn,
+        biz=business_id,
+        date_from=args.date_from,
+        date_to=args.date_to,
+        granularity=args.granularity,
+    )
+
+    points = result.get("data", [])
+
+    if args.granularity == "day" and len(points) > 60:
+        raise ValueError(
+            "Daily trend exceeds 60 points; use monthly granularity."
+        )
+
+    return {
+        "data": result,
+        "evidence": [
+            {
+                "source_table": "sales",
+                "date_range": _date_range(result),
+            }
+        ],
+    }
+
+
+def get_top_products(conn, business_id, args: TopProductsInput) -> dict:
+    """Return the top business products by revenue or margin."""
+    _validate_date_range(args)
+
+    result = _call_route(
+        product_ranking,
+        conn=conn,
+        biz=business_id,
+        date_from=args.date_from,
+        date_to=args.date_to,
+        sort=args.sort,
+        limit=args.limit,
+    )
+
+    result["data"] = result.get("data", [])[:10]
+
+    return {
+        "data": result,
+        "evidence": [
+            {
+                "source_table": "sales",
+                "related_table": "products",
+                "date_range": {
+                    "from": result.get("from"),
+                    "to": result.get("to"),
+                },
+            }
+        ],
+    }
+
+
+def get_inventory_alerts(conn, business_id, args: InventoryAlertsInput) -> dict:
+    """Return the business's current low-stock and stockout alerts."""
+    result = _call_route(
+        inventory_alerts,
+        conn=conn,
+        business_id=business_id,
+    )
+
+    result["alerts"] = result.get("alerts", [])[:20]
+
+    return {
+        "data": result,
+        "evidence": [
+            {
+                "source_table": "inventory",
+                "business_id": str(business_id),
+            }
+        ],
+    }
+
+
+def get_product_stock_history(
+    conn,
+    business_id,
+    args: ProductStockHistoryInput,
+) -> dict:
+    """Return the latest 30 inventory snapshots for a business product."""
+    result = _call_route(
+        inventory_history,
+        conn=conn,
+        business_id=business_id,
+        product_id=args.product_id,
+    )
+
+    snapshots = result.get("snapshots", [])
+    result["snapshots"] = snapshots[-30:]
+
+    selected = result["snapshots"]
+
+    date_range = {
+        "from": selected[0]["snapshot_date"] if selected else None,
+        "to": selected[-1]["snapshot_date"] if selected else None,
+    }
+
+    return {
+        "data": result,
+        "evidence": [
+            {
+                "source_table": "inventory",
+                "product_id": args.product_id,
+                "date_range": date_range,
+            }
+        ],
+    }
