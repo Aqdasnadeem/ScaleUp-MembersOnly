@@ -16,7 +16,8 @@ MIGRATIONS = ROOT.parent / "db"
 UP = ["001_create_core_tables.up.sql", "002_create_data_tables.up.sql", "003_create_indexes.up.sql",
       "004_create_indexes_rest.up.sql", "005_admin_and_plans.up.sql",
       "006_create_anomalies.up.sql", "007_add_feedback_sentiment.up.sql",
-      "008_add_feedback_embeddings.up.sql", "009_add_feedback_topic.up.sql"]        # 004/005 were missing from here (pre-existing gap); added for the admin ticket
+      "008_add_feedback_embeddings.up.sql", "009_add_feedback_topic.up.sql",
+      "010_agent_history.up.sql"]        # 004/005 were missing from here (pre-existing gap); added for the admin ticket
 
 @pytest.fixture(scope="session", autouse=True)
 def database(tmp_path_factory):

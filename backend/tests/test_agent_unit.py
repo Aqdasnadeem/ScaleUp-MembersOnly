@@ -32,7 +32,7 @@ def test_agent_records_multiple_tools_and_real_evidence(monkeypatch):
     monkeypatch.setattr(agent.routes_analytics, "sales_analytics",
                         lambda start, end, interval, biz, conn: {"metrics": {"gross_revenue": 123}, "trend": []}
                         if biz == business and conn is connection else pytest.fail("Wrong business or connection"))
-    monkeypatch.setattr(agent.routes_analytics, "inventory_alerts",
+    monkeypatch.setattr(agent.routes_inventory_alerts, "inventory_alerts",
                         lambda biz, conn: {"alerts": [{"product_name": "Widget"}]}
                         if biz == business and conn is connection else pytest.fail("Wrong business or connection"))
     result = agent.run_agent("Compare sales and stock", business, connection)
