@@ -1,4 +1,6 @@
+import datetime as dt
 import uuid
+from decimal import Decimal
 
 import jwt
 import httpx
@@ -40,6 +42,37 @@ def test_agent_records_multiple_tools_and_real_evidence(monkeypatch):
     assert [item["id"] for item in result["evidence"]] == ["E1", "E2"]
     assert result["evidence"][0]["data"]["metrics"]["gross_revenue"] == 123
     assert "[E2]" in result["answer"]
+
+
+def test_agent_filters_and_serializes_anomaly_evidence(monkeypatch):
+    class Model:
+        def __init__(self, **kwargs):
+            pass
+
+        def bind_tools(self, tools):
+            return self
+
+        def invoke(self, messages):
+            if not any(message.type == "tool" for message in messages):
+                return AIMessage(content="", tool_calls=[
+                    {"name": "anomalies", "args": {"start_date": "2026-01-01", "end_date": "2026-01-31"}, "id": "a"},
+                ])
+            return AIMessage(content="An anomaly was recorded [E1].")
+
+    business, connection = uuid.uuid4(), object()
+    monkeypatch.setattr(agent, "ChatOllama", Model)
+    def list_anomalies(anomaly_type, conn, biz):
+        assert anomaly_type is None and conn is connection and biz == business
+        return {"anomalies": [
+            {"metric_date": dt.date(2026, 1, 15), "observed_value": Decimal("12.5")},
+            {"metric_date": dt.date(2026, 2, 1), "observed_value": Decimal("20")},
+        ]}
+    monkeypatch.setattr(agent.routes_anomalies, "list_anomalies", list_anomalies)
+    result = agent.run_agent("January anomalies", business, connection)
+    assert result["evidence"][0]["source"] == "/anomalies"
+    assert result["evidence"][0]["data"]["anomalies"] == [
+        {"metric_date": "2026-01-15", "observed_value": 12.5}
+    ]
 
 
 def test_identity_rejects_missing_or_invalid_user(monkeypatch):

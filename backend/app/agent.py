@@ -6,6 +6,7 @@ import re
 from typing import TypedDict
 from urllib.parse import urlparse
 
+from fastapi.encoders import jsonable_encoder
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
 from langchain_ollama import ChatOllama
@@ -46,7 +47,7 @@ def run_agent(question: str, business_id, conn) -> dict:
     steps = []
 
     def record(label: str, source: str, data: dict) -> str:
-        item = {"id": f"E{len(evidence) + 1}", "label": label, "source": source, "data": data}
+        item = {"id": f"E{len(evidence) + 1}", "label": label, "source": source, "data": jsonable_encoder(data)}
         evidence.append(item)
         return json.dumps(item, ensure_ascii=False)
 
@@ -73,8 +74,11 @@ def run_agent(question: str, business_id, conn) -> dict:
     def anomalies(start_date: str, end_date: str) -> str:
         """Get recorded sales, expense and inventory anomalies for inclusive YYYY-MM-DD dates."""
         start, end = _date(start_date), _date(end_date)
-        result = routes_anomalies.list_anomalies(start, end, None, business_id, conn)
-        return record("Anomalies", "/analytics/anomalies", _limit_rows(result, "anomalies"))
+        if start > end:
+            raise ValueError("Start date must be on or before end date.")
+        result = routes_anomalies.list_anomalies(anomaly_type=None, conn=conn, biz=business_id)
+        filtered = [row for row in result["anomalies"] if start <= row["metric_date"] <= end]
+        return record("Anomalies", "/anomalies", _limit_rows({"anomalies": filtered}, "anomalies"))
 
     tools = [sales, inventory, expenses, anomalies]
     by_name = {item.name: item for item in tools}
