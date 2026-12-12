@@ -289,6 +289,25 @@ async function requestJson<T>(
   return response.json() as Promise<T>;
 }
 
+export interface BillingMe {
+  plan: "free" | "pro";
+  plan_expires_at: string | null;
+  limits: {
+    uploads_per_month: number;
+    max_rows_per_file: number;
+    questions_per_day: number;
+  };
+  usage: { uploads_this_month: number };
+}
+
+export function getBillingMe(): Promise<BillingMe> {
+  return requestJson("/billing/me");
+}
+
+export function checkout(): Promise<{ payment_id: number | string; plan: "free" | "pro"; plan_expires_at: string }> {
+  return requestJson("/billing/checkout", { method: "POST" });
+}
+
 export function adminOverview(): Promise<AdminOverview> {
   return requestJson("/admin/overview");
 }
