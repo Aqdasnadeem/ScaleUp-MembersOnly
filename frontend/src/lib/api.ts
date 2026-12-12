@@ -1,5 +1,81 @@
+import { parseProductRanking, type ProductRankingResponse } from "./product-ranking";
+import { parseAnomalies, type AnomaliesResponse } from "./anomalies";
+import { parseAgentHistory, parseAgentSession, type AgentSession } from "./agent";
+import {
+  parseExpenseCategories,
+  parseExpenseEntries,
+  type ExpenseCategoriesResponse,
+  type ExpenseEntriesResponse,
+} from "./expenses";
+import {
+  parseInventoryAlerts,
+  parseInventoryHistory,
+  parseInventoryProduct,
+  parseInventoryProducts,
+  type InventoryAlertsResponse,
+  type InventoryHistoryResponse,
+  type InventoryProduct,
+} from "./inventory";
+import {
+  parseFeedbackSummary,
+  parseFeedbackTopicItems,
+  type FeedbackSummary,
+  type FeedbackTopicItems,
+} from "./feedback";
+
 const API = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
 const TOKEN_KEY = "scaleup_token";
+const ROLE_KEY = "scaleup_role";
+
+export type AccountRole = "business_user" | "super_admin";
+
+export interface AdminBusiness {
+  business_id: string;
+  business_name: string;
+  status: "active" | "suspended";
+  plan: "free" | "pro";
+  stored_plan: "free" | "pro";
+  plan_expires_at: string | null;
+  created_at: string;
+}
+
+export interface AdminUser {
+  user_id: string;
+  business_id: string | null;
+  email: string;
+  role: AccountRole;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface AdminJob {
+  job_id: string;
+  business_id: string;
+  upload_type: UploadType;
+  status: JobStatus;
+  error_message: string | null;
+  total_rows: number | null;
+  loaded_rows: number | null;
+  rejected_rows: number | null;
+  skipped_rows: number | null;
+  created_at: string;
+}
+
+export interface AdminOverview {
+  businesses_by_status: Record<string, number>;
+  businesses_by_plan: Record<string, number>;
+  users_count: number;
+  jobs_last_7_days: Record<string, number>;
+  failed_jobs: number;
+  rows_loaded_per_business: Record<string, number>;
+}
+
+interface AdminPage<T> {
+  total: number;
+  limit: number;
+  offset: number;
+  items: T[];
+}
 
 export type UploadType = "sales" | "inventory" | "expenses" | "feedback";
 export type JobStatus =
@@ -13,8 +89,9 @@ export type JobStatus =
 export interface AuthResponse {
   access_token: string;
   token_type: string;
-  business_id: string | number;
-  business_name: string;
+  business_id: string | number | null;
+  business_name: string | null;
+  role: AccountRole;
 }
 
 export interface MeResponse {
@@ -58,6 +135,24 @@ export interface UploadJobDetail extends UploadJob {
   error_report: UploadErrorRow[];
 }
 
+export type SalesTrendInterval = "daily" | "monthly";
+
+export interface SalesAnalyticsResponse {
+  start_date: string;
+  end_date: string;
+  interval: SalesTrendInterval;
+  metrics: {
+    gross_revenue: number;
+    orders: number;
+    average_order_value: number;
+  };
+  trend: Array<{
+    period: string;
+    gross_revenue: number;
+    orders: number;
+  }>;
+}
+
 export type CreateUploadResult =
   | { kind: "queued"; job_id: string | number; status: "pending" }
   | { kind: "skipped"; existing_job_id: string | number }
@@ -90,10 +185,29 @@ export function setToken(token: string): void {
   }
 }
 
+export function getRole(): AccountRole | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const role = window.localStorage.getItem(ROLE_KEY);
+    return role === "super_admin" || role === "business_user" ? role : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setRole(role: AccountRole): void {
+  try {
+    window.localStorage.setItem(ROLE_KEY, role);
+  } catch {
+    throw new ApiError("Unable to save your account role in this browser.", 0);
+  }
+}
+
 export function clearToken(): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.removeItem(TOKEN_KEY);
+    window.localStorage.removeItem(ROLE_KEY);
   } catch (reason) {
     console.error("Unable to clear the saved session.", reason);
   }
@@ -175,6 +289,90 @@ async function requestJson<T>(
   return response.json() as Promise<T>;
 }
 
+export interface BillingMe {
+  plan: "free" | "pro";
+  plan_expires_at: string | null;
+  limits: {
+    uploads_per_month: number;
+    max_rows_per_file: number;
+    questions_per_day: number;
+  };
+  usage: { uploads_this_month: number };
+}
+
+export function getBillingMe(): Promise<BillingMe> {
+  return requestJson("/billing/me");
+}
+
+export function checkout(): Promise<{ payment_id: number | string; plan: "free" | "pro"; plan_expires_at: string }> {
+  return requestJson("/billing/checkout", { method: "POST" });
+}
+
+export function adminOverview(): Promise<AdminOverview> {
+  return requestJson("/admin/overview");
+}
+
+export function adminListBusinesses(options: { q?: string; limit?: number; offset?: number } = {}): Promise<AdminPage<AdminBusiness>> {
+  const query = new URLSearchParams({ q: options.q ?? "", limit: String(options.limit ?? 20), offset: String(options.offset ?? 0) });
+  return requestJson(`/admin/businesses?${query.toString()}`);
+}
+
+export function adminGetBusiness(id: string): Promise<AdminBusiness> {
+  return requestJson(`/admin/businesses/${encodeURIComponent(id)}`);
+}
+
+export function adminCreateBusiness(name: string): Promise<AdminBusiness> {
+  return requestJson("/admin/businesses", { method: "POST", body: JSON.stringify({ business_name: name }) });
+}
+
+export function adminUpdateBusiness(id: string, patch: { business_name?: string; status?: "active" | "suspended" }): Promise<AdminBusiness> {
+  return requestJson(`/admin/businesses/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(patch) });
+}
+
+export function adminDeleteBusiness(id: string): Promise<AdminBusiness> {
+  return requestJson(`/admin/businesses/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function adminUpdatePlan(id: string, plan: "free" | "pro"): Promise<AdminBusiness> {
+  return requestJson(`/admin/businesses/${encodeURIComponent(id)}/plan`, { method: "PATCH", body: JSON.stringify({ plan }) });
+}
+
+export function adminListUsers(options: { businessId?: string; limit?: number; offset?: number } = {}): Promise<AdminPage<AdminUser>> {
+  const query = new URLSearchParams({ limit: String(options.limit ?? 20), offset: String(options.offset ?? 0) });
+  if (options.businessId) query.set("business_id", options.businessId);
+  return requestJson(`/admin/users?${query.toString()}`);
+}
+
+export function adminCreateUser(body: { business_id: string; email: string; password: string }): Promise<AdminUser> {
+  return requestJson("/admin/users", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function adminUpdateUser(id: string, patch: { email?: string; is_active?: boolean; password?: string }): Promise<AdminUser> {
+  return requestJson(`/admin/users/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(patch) });
+}
+
+export function adminDeleteUser(id: string): Promise<AdminUser> {
+  return requestJson(`/admin/users/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function adminListJobs(limit = 50): Promise<{ items: AdminJob[] }> {
+  return requestJson(`/admin/jobs?limit=${encodeURIComponent(String(limit))}`);
+}
+
+export async function askAgent(question: string): Promise<AgentSession> {
+  const response = await request("/agent/questions", {
+    method: "POST",
+    body: JSON.stringify({ question }),
+    signal: AbortSignal.timeout(300000),
+  });
+  return parseAgentSession(await response.json());
+}
+
+export async function getAgentHistory(): Promise<AgentSession[]> {
+  const response = await request("/agent/history", { cache: "no-store", signal: AbortSignal.timeout(30000) });
+  return parseAgentHistory(await response.json());
+}
+
 export function signup(
   business_name: string,
   email: string,
@@ -247,6 +445,108 @@ export async function createUpload(options: {
 export function listUploads(limit?: number): Promise<{ items: UploadJob[] }> {
   const query = limit === undefined ? "" : `?limit=${encodeURIComponent(String(limit))}`;
   return requestJson<{ items: UploadJob[] }>(`/uploads${query}`);
+}
+
+export function getSalesAnalytics(options: {
+  startDate: string;
+  endDate: string;
+  interval: SalesTrendInterval;
+}): Promise<SalesAnalyticsResponse> {
+  const query = new URLSearchParams({
+    start_date: options.startDate,
+    end_date: options.endDate,
+    interval: options.interval,
+  });
+  return requestJson<SalesAnalyticsResponse>(`/analytics/sales?${query.toString()}`);
+}
+
+export async function getFeedbackSummary(): Promise<FeedbackSummary> {
+  const response = await request("/analytics/feedback/summary");
+  return parseFeedbackSummary(await response.json());
+}
+
+export async function getFeedbackByTopic(
+  topic: string,
+  options: { limit?: number; offset?: number } = {},
+): Promise<FeedbackTopicItems> {
+  const query = new URLSearchParams({
+    limit: String(options.limit ?? 100),
+    offset: String(options.offset ?? 0),
+  });
+  const response = await request(
+    `/analytics/feedback/topics/${encodeURIComponent(topic)}?${query.toString()}`,
+  );
+  const result = parseFeedbackTopicItems(await response.json());
+  if (result.topic !== topic) {
+    throw new Error("The server returned feedback for a different topic.");
+  }
+  return result;
+}
+
+export async function getProductRanking(options: {
+  startDate: string;
+  endDate: string;
+}): Promise<ProductRankingResponse> {
+  const query = new URLSearchParams({ start_date: options.startDate, end_date: options.endDate });
+  const response = await request(`/analytics/products?${query.toString()}`);
+  const payload: unknown = await response.json();
+  return parseProductRanking(payload);
+}
+
+export async function getExpenseCategories(month: string): Promise<ExpenseCategoriesResponse> {
+  const query = new URLSearchParams({ month });
+  const response = await request(`/analytics/expenses?${query.toString()}`);
+  const result = parseExpenseCategories(await response.json());
+  if (result.month !== month) throw new Error("The server returned expenses for a different month.");
+  return result;
+}
+
+export async function getAnomalies(startDate: string, endDate: string): Promise<AnomaliesResponse> {
+  const query = new URLSearchParams({ start_date: startDate, end_date: endDate });
+  const response = await request(`/analytics/anomalies?${query.toString()}`);
+  const result = parseAnomalies(await response.json());
+  if (result.start_date !== startDate || result.end_date !== endDate) {
+    throw new Error("The server returned anomalies for a different date range.");
+  }
+  return result;
+}
+
+export async function getExpenseEntries(month: string, category: string): Promise<ExpenseEntriesResponse> {
+  const query = new URLSearchParams({ month, category });
+  const response = await request(`/analytics/expenses/entries?${query.toString()}`);
+  const result = parseExpenseEntries(await response.json());
+  if (result.month !== month || result.category !== category) {
+    throw new Error("The server returned entries for a different month or category.");
+  }
+  return result;
+}
+
+export async function getInventoryAlerts(): Promise<InventoryAlertsResponse> {
+  const response = await request("/analytics/inventory/alerts");
+  const payload: unknown = await response.json();
+  return parseInventoryAlerts(payload);
+}
+
+export async function getInventoryProduct(productId: string): Promise<InventoryProduct> {
+  const response = await request(`/analytics/inventory/products/${encodeURIComponent(productId)}`);
+  const payload: unknown = await response.json();
+  return parseInventoryProduct(payload);
+}
+
+export async function getInventoryProducts(): Promise<InventoryProduct[]> {
+  const response = await request("/analytics/inventory/products");
+  const payload: unknown = await response.json();
+  return parseInventoryProducts(payload);
+}
+
+export async function getInventoryHistory(productId: string): Promise<InventoryHistoryResponse> {
+  const response = await request(`/analytics/inventory/products/${encodeURIComponent(productId)}/history`);
+  const payload: unknown = await response.json();
+  const history = parseInventoryHistory(payload);
+  if (String(history.product_id) !== productId) {
+    throw new Error("The server returned inventory history for a different product.");
+  }
+  return history;
 }
 
 export function getUpload(jobId: string | number): Promise<UploadJobDetail> {

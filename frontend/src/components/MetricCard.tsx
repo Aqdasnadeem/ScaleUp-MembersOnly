@@ -71,7 +71,7 @@ export default function MetricCard({
   }
 
   return (
-    <div className="bg-[#FAF6EF] rounded-2xl border border-[#E8DCC8] hover:border-[#C6A75E] p-6 shadow-sm hover:shadow-lg transition-all relative overflow-visible group">
+    <div className="bg-[#FAF6EF] rounded-2xl border border-[#E8DCC8] hover:border-[#C6A75E] p-6 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 relative overflow-hidden group">
       {/* Gold top accent line */}
       <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#1F2A44] via-[#C6A75E] to-[#E8DCC8] opacity-60 group-hover:opacity-100 transition-opacity" />
 
@@ -101,7 +101,7 @@ export default function MetricCard({
       </div>
 
       {(subtitle || change) && (
-        <p className="mt-2 text-xs text-[#1F2A44]/70 font-medium">
+        <p className="mt-2 text-xs text-[#4B5468] font-medium">
           {change ? change.label : subtitle}
         </p>
       )}

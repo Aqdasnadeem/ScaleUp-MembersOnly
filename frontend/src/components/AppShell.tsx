@@ -6,7 +6,7 @@ import Header from "./Header";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useSidebarPreference } from "@/hooks/useSidebarPreference";
-import { getToken } from "@/lib/api";
+import { getRole, getToken } from "@/lib/api";
 
 const subscribeNoop = () => () => {};
 
@@ -62,17 +62,22 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
+    const home = getRole() === "super_admin" ? "/admin" : "/dashboard";
     if (pathname === "/" && getToken()) {
-      router.replace("/dashboard");
+      router.replace(home);
     } else if (isProtectedPage) {
       if (!getToken()) {
         const returnTo = `${window.location.pathname}${window.location.search}`;
         router.replace(`/login?next=${encodeURIComponent(returnTo)}`);
+      } else if (pathname.startsWith("/admin") && getRole() !== "super_admin") {
+        router.replace("/dashboard");
+      } else if (!pathname.startsWith("/admin") && getRole() === "super_admin") {
+        router.replace("/admin");
       }
     } else if (isAuthPage && getToken()) {
-      router.replace("/dashboard");
+      router.replace(home);
     } else if (isDemoPage && getToken()) {
-      router.replace("/dashboard");
+      router.replace(home);
     }
   }, [isAuthPage, isDemoPage, isProtectedPage, pathname, router]);
 
@@ -130,6 +135,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         isMobileOpen={isMobileMenuOpen}
         isCollapsed={isSidebarCollapsed}
         onNavigate={() => setIsMobileMenuOpen(false)}
+        onSidebarToggle={() => setIsSidebarCollapsed((isCollapsed) => !isCollapsed)}
         businessName="Your business"
         isDemo={false}
       />
@@ -137,8 +143,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <Header
           isMobileMenuOpen={isMobileMenuOpen}
           onMenuClick={() => setIsMobileMenuOpen((isOpen) => !isOpen)}
-          isSidebarCollapsed={isSidebarCollapsed}
-          onSidebarToggle={() => setIsSidebarCollapsed((isCollapsed) => !isCollapsed)}
         />
         <main className="flex-1 p-6 md:p-8 max-w-7xl w-full mx-auto overflow-y-auto">
           {children}

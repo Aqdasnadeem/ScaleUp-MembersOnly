@@ -1,5 +1,5 @@
-import { NoDataYet } from "@/components/PlaceholderPages";
+import FeedbackInsights from "@/components/FeedbackInsights";
 
 export default function Page() {
-  return <NoDataYet title="Customer reviews" />;
+  return <FeedbackInsights />;
 }

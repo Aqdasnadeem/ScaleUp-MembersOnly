@@ -1,0 +1,2430 @@
+From 3e67d1df5686077c470b15fb2d461379360af902 Mon Sep 17 00:00:00 2001
+From: x <x@x>
+Date: Wed, 18 Nov 2026 05:38:49 +0000
+Subject: [PATCH 1/4] pick 6658a00 (no NOTES/zip)
+
+---
+ backend/app/routes_sales.py                | 194 +++++++++++
+ backend/docs/checks/P2-23_manual_check.sql |  40 +++
+ backend/sample/demo/demo_sales.csv         | 361 +++++++++++++++++++++
+ backend/tests/test_sales_kpis.py           | 177 ++++++++++
+ 4 files changed, 772 insertions(+)
+ create mode 100644 backend/app/routes_sales.py
+ create mode 100644 backend/docs/checks/P2-23_manual_check.sql
+ create mode 100644 backend/sample/demo/demo_sales.csv
+ create mode 100644 backend/tests/test_sales_kpis.py
+
+diff --git a/backend/app/routes_sales.py b/backend/app/routes_sales.py
+new file mode 100644
+index 0000000..4e13a83
+--- /dev/null
++++ b/backend/app/routes_sales.py
+@@ -0,0 +1,194 @@
++"""P2-23-BE: Business-scoped sales KPIs and revenue trends."""
++
++import datetime as dt
++import uuid
++
++from decimal import Decimal
++from typing import Optional, Literal
++
++from fastapi import APIRouter, Depends, HTTPException, Query
++
++from .auth import current_business_id
++from .db import get_conn
++
++
++router = APIRouter(prefix="/analytics/sales", tags=["sales analytics"])
++
++MONEY_DECIMAL_PLACES = 2  # All monetary responses use two decimal places.
++
++
++def _money(value):
++    """Convert database numeric values to JSON-friendly two-decimal numbers."""
++    if value is None:
++        return None
++    return float(Decimal(str(value)).quantize(Decimal("0.01")))
++
++
++def _resolve_range(conn, business_id, date_from, date_to):
++    """Use the business's first and last sale dates when filters are omitted."""
++    cur = conn.cursor()
++    cur.execute(
++        """
++        SELECT MIN(sale_date), MAX(sale_date)
++        FROM sales
++        WHERE business_id = %s
++        """,
++        (business_id,),
++    )
++    first_date, last_date = cur.fetchone()
++
++    resolved_from = date_from or first_date
++    resolved_to = date_to or last_date
++
++    if resolved_from and not resolved_to:
++        resolved_to = resolved_from
++
++    if resolved_to and not resolved_from:
++        resolved_from = resolved_to
++
++    return resolved_from, resolved_to
++
++
++def _validate_range(date_from, date_to):
++    if date_from and date_to and date_from > date_to:
++        raise HTTPException(
++            status_code=422,
++            detail="'from' date must be on or before 'to' date",
++        )
++
++
++@router.get("/kpis")
++def sales_kpis(
++    date_from: Optional[dt.date] = Query(None, alias="from"),
++    date_to: Optional[dt.date] = Query(None, alias="to"),
++    biz: uuid.UUID = Depends(current_business_id),
++    conn=Depends(get_conn),
++):
++    _validate_range(date_from, date_to)
++    date_from, date_to = _resolve_range(conn, biz, date_from, date_to)
++
++    if date_from is None or date_to is None:
++        return {
++            "range": {"from": None, "to": None},
++            "gross_revenue": 0.00,
++            "orders": 0,
++            "units_sold": 0,
++            "avg_order_value": None,
++        }
++
++    cur = conn.cursor()
++    cur.execute(
++        """
++        SELECT
++            COALESCE(SUM(total_amount), 0),
++            COUNT(DISTINCT order_id),
++            COALESCE(SUM(quantity), 0)
++        FROM sales
++        WHERE business_id = %s
++          AND sale_date >= %s
++          AND sale_date <= %s
++        """,
++        (biz, date_from, date_to),
++    )
++    revenue, orders, units = cur.fetchone()
++
++    average = revenue / orders if orders else None
++
++    return {
++        "range": {
++            "from": date_from.isoformat(),
++            "to": date_to.isoformat(),
++        },
++        "gross_revenue": _money(revenue),
++        "orders": orders,
++        "units_sold": units,
++        "avg_order_value": _money(average),
++    }
++
++
++@router.get("/trend")
++def revenue_trend(
++    date_from: Optional[dt.date] = Query(None, alias="from"),
++    date_to: Optional[dt.date] = Query(None, alias="to"),
++    granularity: Literal["day", "month"] = Query("day"),
++    biz: uuid.UUID = Depends(current_business_id),
++    conn=Depends(get_conn),
++):
++    _validate_range(date_from, date_to)
++    date_from, date_to = _resolve_range(conn, biz, date_from, date_to)
++
++    if date_from is None or date_to is None:
++        return {
++            "range": {"from": None, "to": None},
++            "granularity": granularity,
++            "data": [],
++        }
++
++    cur = conn.cursor()
++
++    if granularity == "day":
++        cur.execute(
++            """
++            WITH periods AS (
++                SELECT generate_series(
++                    %s::date,
++                    %s::date,
++                    interval '1 day'
++                )::date AS period
++            ),
++            totals AS (
++                SELECT sale_date AS period, SUM(total_amount) AS revenue
++                FROM sales
++                WHERE business_id = %s
++                  AND sale_date >= %s
++                  AND sale_date <= %s
++                GROUP BY sale_date
++            )
++            SELECT periods.period, COALESCE(totals.revenue, 0)
++            FROM periods
++            LEFT JOIN totals ON totals.period = periods.period
++            ORDER BY periods.period
++            """,
++            (date_from, date_to, biz, date_from, date_to),
++        )
++    else:
++        cur.execute(
++            """
++            WITH periods AS (
++                SELECT generate_series(
++                    date_trunc('month', %s::date),
++                    date_trunc('month', %s::date),
++                    interval '1 month'
++                )::date AS period
++            ),
++            totals AS (
++                SELECT
++                    date_trunc('month', sale_date)::date AS period,
++                    SUM(total_amount) AS revenue
++                FROM sales
++                WHERE business_id = %s
++                  AND sale_date >= %s
++                  AND sale_date <= %s
++                GROUP BY date_trunc('month', sale_date)
++            )
++            SELECT periods.period, COALESCE(totals.revenue, 0)
++            FROM periods
++            LEFT JOIN totals ON totals.period = periods.period
++            ORDER BY periods.period
++            """,
++            (date_from, date_to, biz, date_from, date_to),
++        )
++
++    rows = cur.fetchall()
++
++    return {
++        "range": {
++            "from": date_from.isoformat(),
++            "to": date_to.isoformat(),
++        },
++        "granularity": granularity,
++        "data": [
++            {"period": period.isoformat(), "revenue": _money(revenue)}
++            for period, revenue in rows
++        ],
++    }
+diff --git a/backend/docs/checks/P2-23_manual_check.sql b/backend/docs/checks/P2-23_manual_check.sql
+new file mode 100644
+index 0000000..192fe6c
+--- /dev/null
++++ b/backend/docs/checks/P2-23_manual_check.sql
+@@ -0,0 +1,40 @@
++-- P2-23-BE: Manual verification of sales KPIs and revenue trend.
++-- Replace the UUID below with a real business_id from your test database.
++
++\set business_id '00000000-0000-0000-0000-000000000000'
++
++-- 1. Sales KPIs for the selected business and date range.
++SELECT
++    COALESCE(SUM(total_amount), 0) AS gross_revenue,
++    COUNT(DISTINCT order_id) AS orders,
++    COALESCE(SUM(quantity), 0) AS units_sold,
++    CASE
++        WHEN COUNT(DISTINCT order_id) = 0 THEN NULL
++        ELSE ROUND(
++            SUM(total_amount) / COUNT(DISTINCT order_id),
++            2
++        )
++    END AS avg_order_value
++FROM sales
++WHERE business_id = :'business_id'::UUID
++  AND sale_date BETWEEN DATE '2026-01-01' AND DATE '2026-03-31';
++
++-- 2. Daily revenue.
++SELECT
++    sale_date AS period,
++    COALESCE(SUM(total_amount), 0) AS revenue
++FROM sales
++WHERE business_id = :'business_id'::UUID
++  AND sale_date BETWEEN DATE '2026-01-01' AND DATE '2026-03-31'
++GROUP BY sale_date
++ORDER BY sale_date;
++
++-- 3. Monthly revenue.
++SELECT
++    DATE_TRUNC('month', sale_date)::DATE AS period,
++    COALESCE(SUM(total_amount), 0) AS revenue
++FROM sales
++WHERE business_id = :'business_id'::UUID
++  AND sale_date BETWEEN DATE '2026-01-01' AND DATE '2026-03-31'
++GROUP BY DATE_TRUNC('month', sale_date)
++ORDER BY period;
+diff --git a/backend/sample/demo/demo_sales.csv b/backend/sample/demo/demo_sales.csv
+new file mode 100644
+index 0000000..78a5f42
+--- /dev/null
++++ b/backend/sample/demo/demo_sales.csv
+@@ -0,0 +1,361 @@
++Order No,Date,SKU,Product,Qty,Unit Price,Cost Price,Customer
++ORD-001-1,2026-01-01,SKU001,Product 01,1,18,10,Customer 01
++ORD-001-2,2026-01-01,SKU002,Product 02,2,21,12,Customer 02
++ORD-001-3,2026-01-01,SKU003,Product 03,3,24,14,Customer 03
++ORD-001-4,2026-01-01,SKU004,Product 04,4,27,16,Customer 04
++ORD-002-1,2026-01-02,SKU005,Product 05,2,30,18,Customer 02
++ORD-002-2,2026-01-02,SKU006,Product 06,3,33,20,Customer 03
++ORD-002-3,2026-01-02,SKU007,Product 07,4,36,22,Customer 04
++ORD-002-4,2026-01-02,SKU008,Product 08,1,39,24,Customer 05
++ORD-003-1,2026-01-03,SKU009,Product 09,3,42,26,Customer 03
++ORD-003-2,2026-01-03,SKU010,Product 10,4,45,28,Customer 04
++ORD-003-3,2026-01-03,SKU011,Product 11,1,48,30,Customer 05
++ORD-003-4,2026-01-03,SKU012,Product 12,2,51,32,Customer 06
++ORD-004-1,2026-01-04,SKU013,Product 13,4,54,34,Customer 04
++ORD-004-2,2026-01-04,SKU014,Product 14,1,57,36,Customer 05
++ORD-004-3,2026-01-04,SKU015,Product 15,2,60,38,Customer 06
++ORD-004-4,2026-01-04,SKU016,Product 16,3,63,40,Customer 07
++ORD-005-1,2026-01-05,SKU017,Product 17,1,66,42,Customer 05
++ORD-005-2,2026-01-05,SKU018,Product 18,2,69,,Customer 06
++ORD-005-3,2026-01-05,SKU019,Product 19,3,72,,Customer 07
++ORD-005-4,2026-01-05,SKU020,Product 20,4,75,,Customer 08
++ORD-006-1,2026-01-06,SKU001,Product 01,2,18,10,Customer 06
++ORD-006-2,2026-01-06,SKU002,Product 02,3,21,12,Customer 07
++ORD-006-3,2026-01-06,SKU003,Product 03,4,24,14,Customer 08
++ORD-006-4,2026-01-06,SKU004,Product 04,1,27,16,Customer 09
++ORD-007-1,2026-01-07,SKU005,Product 05,3,30,18,Customer 07
++ORD-007-2,2026-01-07,SKU006,Product 06,4,33,20,Customer 08
++ORD-007-3,2026-01-07,SKU007,Product 07,1,36,22,Customer 09
++ORD-007-4,2026-01-07,SKU008,Product 08,2,39,24,Customer 10
++ORD-008-1,2026-01-08,SKU009,Product 09,4,42,26,Customer 08
++ORD-008-2,2026-01-08,SKU010,Product 10,1,45,28,Customer 09
++ORD-008-3,2026-01-08,SKU011,Product 11,2,48,30,Customer 10
++ORD-008-4,2026-01-08,SKU012,Product 12,3,51,32,Customer 11
++ORD-009-1,2026-01-09,SKU013,Product 13,1,54,34,Customer 09
++ORD-009-2,2026-01-09,SKU014,Product 14,2,57,36,Customer 10
++ORD-009-3,2026-01-09,SKU015,Product 15,3,60,38,Customer 11
++ORD-009-4,2026-01-09,SKU016,Product 16,4,63,40,Customer 12
++ORD-010-1,2026-01-10,SKU017,Product 17,2,66,42,Customer 10
++ORD-010-2,2026-01-10,SKU018,Product 18,3,69,,Customer 11
++ORD-010-3,2026-01-10,SKU019,Product 19,4,72,,Customer 12
++ORD-010-4,2026-01-10,SKU020,Product 20,1,75,,Customer 13
++ORD-011-1,2026-01-11,SKU001,Product 01,3,18,10,Customer 11
++ORD-011-2,2026-01-11,SKU002,Product 02,4,21,12,Customer 12
++ORD-011-3,2026-01-11,SKU003,Product 03,1,24,14,Customer 13
++ORD-011-4,2026-01-11,SKU004,Product 04,2,27,16,Customer 14
++ORD-012-1,2026-01-12,SKU005,Product 05,4,30,18,Customer 12
++ORD-012-2,2026-01-12,SKU006,Product 06,1,33,20,Customer 13
++ORD-012-3,2026-01-12,SKU007,Product 07,2,36,22,Customer 14
++ORD-012-4,2026-01-12,SKU008,Product 08,3,39,24,Customer 15
++ORD-013-1,2026-01-13,SKU009,Product 09,1,42,26,Customer 13
++ORD-013-2,2026-01-13,SKU010,Product 10,2,45,28,Customer 14
++ORD-013-3,2026-01-13,SKU011,Product 11,3,48,30,Customer 15
++ORD-013-4,2026-01-13,SKU012,Product 12,4,51,32,Customer 16
++ORD-014-1,2026-01-14,SKU013,Product 13,2,54,34,Customer 14
++ORD-014-2,2026-01-14,SKU014,Product 14,3,57,36,Customer 15
++ORD-014-3,2026-01-14,SKU015,Product 15,4,60,38,Customer 16
++ORD-014-4,2026-01-14,SKU016,Product 16,1,63,40,Customer 17
++ORD-015-1,2026-01-15,SKU017,Product 17,3,66,42,Customer 15
++ORD-015-2,2026-01-15,SKU018,Product 18,4,69,,Customer 16
++ORD-015-3,2026-01-15,SKU019,Product 19,1,72,,Customer 17
++ORD-015-4,2026-01-15,SKU020,Product 20,2,75,,Customer 18
++ORD-016-1,2026-01-16,SKU001,Product 01,4,18,10,Customer 16
++ORD-016-2,2026-01-16,SKU002,Product 02,1,21,12,Customer 17
++ORD-016-3,2026-01-16,SKU003,Product 03,2,24,14,Customer 18
++ORD-016-4,2026-01-16,SKU004,Product 04,3,27,16,Customer 19
++ORD-017-1,2026-01-17,SKU005,Product 05,1,30,18,Customer 17
++ORD-017-2,2026-01-17,SKU006,Product 06,2,33,20,Customer 18
++ORD-017-3,2026-01-17,SKU007,Product 07,3,36,22,Customer 19
++ORD-017-4,2026-01-17,SKU008,Product 08,4,39,24,Customer 20
++ORD-018-1,2026-01-18,SKU009,Product 09,2,42,26,Customer 18
++ORD-018-2,2026-01-18,SKU010,Product 10,3,45,28,Customer 19
++ORD-018-3,2026-01-18,SKU011,Product 11,4,48,30,Customer 20
++ORD-018-4,2026-01-18,SKU012,Product 12,1,51,32,Customer 21
++ORD-019-1,2026-01-19,SKU013,Product 13,3,54,34,Customer 19
++ORD-019-2,2026-01-19,SKU014,Product 14,4,57,36,Customer 20
++ORD-019-3,2026-01-19,SKU015,Product 15,1,60,38,Customer 21
++ORD-019-4,2026-01-19,SKU016,Product 16,2,63,40,Customer 22
++ORD-020-1,2026-01-20,SKU017,Product 17,4,66,42,Customer 20
++ORD-020-2,2026-01-20,SKU018,Product 18,1,69,,Customer 21
++ORD-020-3,2026-01-20,SKU019,Product 19,2,72,,Customer 22
++ORD-020-4,2026-01-20,SKU020,Product 20,3,75,,Customer 23
++ORD-021-1,2026-01-21,SKU001,Product 01,1,18,10,Customer 21
++ORD-021-2,2026-01-21,SKU002,Product 02,2,21,12,Customer 22
++ORD-021-3,2026-01-21,SKU003,Product 03,3,24,14,Customer 23
++ORD-021-4,2026-01-21,SKU004,Product 04,4,27,16,Customer 24
++ORD-022-1,2026-01-22,SKU005,Product 05,2,30,18,Customer 22
++ORD-022-2,2026-01-22,SKU006,Product 06,3,33,20,Customer 23
++ORD-022-3,2026-01-22,SKU007,Product 07,4,36,22,Customer 24
++ORD-022-4,2026-01-22,SKU008,Product 08,1,39,24,Customer 25
++ORD-023-1,2026-01-23,SKU009,Product 09,3,42,26,Customer 23
++ORD-023-2,2026-01-23,SKU010,Product 10,4,45,28,Customer 24
++ORD-023-3,2026-01-23,SKU011,Product 11,1,48,30,Customer 25
++ORD-023-4,2026-01-23,SKU012,Product 12,2,51,32,Customer 26
++ORD-024-1,2026-01-24,SKU013,Product 13,4,54,34,Customer 24
++ORD-024-2,2026-01-24,SKU014,Product 14,1,57,36,Customer 25
++ORD-024-3,2026-01-24,SKU015,Product 15,2,60,38,Customer 26
++ORD-024-4,2026-01-24,SKU016,Product 16,3,63,40,Customer 27
++ORD-025-1,2026-01-25,SKU017,Product 17,1,66,42,Customer 25
++ORD-025-2,2026-01-25,SKU018,Product 18,2,69,,Customer 26
++ORD-025-3,2026-01-25,SKU019,Product 19,3,72,,Customer 27
++ORD-025-4,2026-01-25,SKU020,Product 20,4,75,,Customer 28
++ORD-026-1,2026-01-26,SKU001,Product 01,2,18,10,Customer 26
++ORD-026-2,2026-01-26,SKU002,Product 02,3,21,12,Customer 27
++ORD-026-3,2026-01-26,SKU003,Product 03,4,24,14,Customer 28
++ORD-026-4,2026-01-26,SKU004,Product 04,1,27,16,Customer 29
++ORD-027-1,2026-01-27,SKU005,Product 05,3,30,18,Customer 27
++ORD-027-2,2026-01-27,SKU006,Product 06,4,33,20,Customer 28
++ORD-027-3,2026-01-27,SKU007,Product 07,1,36,22,Customer 29
++ORD-027-4,2026-01-27,SKU008,Product 08,2,39,24,Customer 30
++ORD-028-1,2026-01-28,SKU009,Product 09,4,42,26,Customer 28
++ORD-028-2,2026-01-28,SKU010,Product 10,1,45,28,Customer 29
++ORD-028-3,2026-01-28,SKU011,Product 11,2,48,30,Customer 30
++ORD-028-4,2026-01-28,SKU012,Product 12,3,51,32,Customer 01
++ORD-029-1,2026-01-29,SKU013,Product 13,1,54,34,Customer 29
++ORD-029-2,2026-01-29,SKU014,Product 14,2,57,36,Customer 30
++ORD-029-3,2026-01-29,SKU015,Product 15,3,60,38,Customer 01
++ORD-029-4,2026-01-29,SKU016,Product 16,4,63,40,Customer 02
++ORD-030-1,2026-01-30,SKU017,Product 17,2,66,42,Customer 30
++ORD-030-2,2026-01-30,SKU018,Product 18,3,69,,Customer 01
++ORD-030-3,2026-01-30,SKU019,Product 19,4,72,,Customer 02
++ORD-030-4,2026-01-30,SKU020,Product 20,1,75,,Customer 03
++ORD-031-1,2026-01-31,SKU001,Product 01,3,18,10,Customer 01
++ORD-031-2,2026-01-31,SKU002,Product 02,4,21,12,Customer 02
++ORD-031-3,2026-01-31,SKU003,Product 03,1,24,14,Customer 03
++ORD-031-4,2026-01-31,SKU004,Product 04,2,27,16,Customer 04
++ORD-032-1,2026-02-01,SKU005,Product 05,4,30,18,Customer 02
++ORD-032-2,2026-02-01,SKU006,Product 06,1,33,20,Customer 03
++ORD-032-3,2026-02-01,SKU007,Product 07,2,36,22,Customer 04
++ORD-032-4,2026-02-01,SKU008,Product 08,3,39,24,Customer 05
++ORD-033-1,2026-02-02,SKU009,Product 09,1,42,26,Customer 03
++ORD-033-2,2026-02-02,SKU010,Product 10,2,45,28,Customer 04
++ORD-033-3,2026-02-02,SKU011,Product 11,3,48,30,Customer 05
++ORD-033-4,2026-02-02,SKU012,Product 12,4,51,32,Customer 06
++ORD-034-1,2026-02-03,SKU013,Product 13,2,54,34,Customer 04
++ORD-034-2,2026-02-03,SKU014,Product 14,3,57,36,Customer 05
++ORD-034-3,2026-02-03,SKU015,Product 15,4,60,38,Customer 06
++ORD-034-4,2026-02-03,SKU016,Product 16,1,63,40,Customer 07
++ORD-035-1,2026-02-04,SKU017,Product 17,3,66,42,Customer 05
++ORD-035-2,2026-02-04,SKU018,Product 18,4,69,,Customer 06
++ORD-035-3,2026-02-04,SKU019,Product 19,1,72,,Customer 07
++ORD-035-4,2026-02-04,SKU020,Product 20,2,75,,Customer 08
++ORD-036-1,2026-02-05,SKU001,Product 01,4,18,10,Customer 06
++ORD-036-2,2026-02-05,SKU002,Product 02,1,21,12,Customer 07
++ORD-036-3,2026-02-05,SKU003,Product 03,2,24,14,Customer 08
++ORD-036-4,2026-02-05,SKU004,Product 04,3,27,16,Customer 09
++ORD-037-1,2026-02-06,SKU005,Product 05,1,30,18,Customer 07
++ORD-037-2,2026-02-06,SKU006,Product 06,2,33,20,Customer 08
++ORD-037-3,2026-02-06,SKU007,Product 07,3,36,22,Customer 09
++ORD-037-4,2026-02-06,SKU008,Product 08,4,39,24,Customer 10
++ORD-038-1,2026-02-07,SKU009,Product 09,2,42,26,Customer 08
++ORD-038-2,2026-02-07,SKU010,Product 10,3,45,28,Customer 09
++ORD-038-3,2026-02-07,SKU011,Product 11,4,48,30,Customer 10
++ORD-038-4,2026-02-07,SKU012,Product 12,1,51,32,Customer 11
++ORD-039-1,2026-02-08,SKU013,Product 13,3,54,34,Customer 09
++ORD-039-2,2026-02-08,SKU014,Product 14,4,57,36,Customer 10
++ORD-039-3,2026-02-08,SKU015,Product 15,1,60,38,Customer 11
++ORD-039-4,2026-02-08,SKU016,Product 16,2,63,40,Customer 12
++ORD-040-1,2026-02-09,SKU017,Product 17,4,66,42,Customer 10
++ORD-040-2,2026-02-09,SKU018,Product 18,1,69,,Customer 11
++ORD-040-3,2026-02-09,SKU019,Product 19,2,72,,Customer 12
++ORD-040-4,2026-02-09,SKU020,Product 20,3,75,,Customer 13
++ORD-041-1,2026-02-10,SKU001,Product 01,1,18,10,Customer 11
++ORD-041-2,2026-02-10,SKU002,Product 02,2,21,12,Customer 12
++ORD-041-3,2026-02-10,SKU003,Product 03,3,24,14,Customer 13
++ORD-041-4,2026-02-10,SKU004,Product 04,4,27,16,Customer 14
++ORD-042-1,2026-02-11,SKU005,Product 05,2,30,18,Customer 12
++ORD-042-2,2026-02-11,SKU006,Product 06,3,33,20,Customer 13
++ORD-042-3,2026-02-11,SKU007,Product 07,4,36,22,Customer 14
++ORD-042-4,2026-02-11,SKU008,Product 08,1,39,24,Customer 15
++ORD-043-1,2026-02-12,SKU009,Product 09,3,42,26,Customer 13
++ORD-043-2,2026-02-12,SKU010,Product 10,4,45,28,Customer 14
++ORD-043-3,2026-02-12,SKU011,Product 11,1,48,30,Customer 15
++ORD-043-4,2026-02-12,SKU012,Product 12,2,51,32,Customer 16
++ORD-044-1,2026-02-13,SKU013,Product 13,4,54,34,Customer 14
++ORD-044-2,2026-02-13,SKU014,Product 14,1,57,36,Customer 15
++ORD-044-3,2026-02-13,SKU015,Product 15,2,60,38,Customer 16
++ORD-044-4,2026-02-13,SKU016,Product 16,3,63,40,Customer 17
++ORD-045-1,2026-02-14,SKU017,Product 17,1,66,42,Customer 15
++ORD-045-2,2026-02-14,SKU018,Product 18,2,69,,Customer 16
++ORD-045-3,2026-02-14,SKU019,Product 19,3,72,,Customer 17
++ORD-045-4,2026-02-14,SKU020,Product 20,4,75,,Customer 18
++ORD-046-1,2026-02-15,SKU001,Product 01,150,18,10,Customer 16
++ORD-046-2,2026-02-15,SKU002,Product 02,3,21,12,Customer 17
++ORD-046-3,2026-02-15,SKU003,Product 03,4,24,14,Customer 18
++ORD-046-4,2026-02-15,SKU004,Product 04,1,27,16,Customer 19
++ORD-047-1,2026-02-16,SKU005,Product 05,3,30,18,Customer 17
++ORD-047-2,2026-02-16,SKU006,Product 06,4,33,20,Customer 18
++ORD-047-3,2026-02-16,SKU007,Product 07,1,36,22,Customer 19
++ORD-047-4,2026-02-16,SKU008,Product 08,2,39,24,Customer 20
++ORD-048-1,2026-02-17,SKU009,Product 09,4,42,26,Customer 18
++ORD-048-2,2026-02-17,SKU010,Product 10,1,45,28,Customer 19
++ORD-048-3,2026-02-17,SKU011,Product 11,2,48,30,Customer 20
++ORD-048-4,2026-02-17,SKU012,Product 12,3,51,32,Customer 21
++ORD-049-1,2026-02-18,SKU013,Product 13,1,54,34,Customer 19
++ORD-049-2,2026-02-18,SKU014,Product 14,2,57,36,Customer 20
++ORD-049-3,2026-02-18,SKU015,Product 15,3,60,38,Customer 21
++ORD-049-4,2026-02-18,SKU016,Product 16,4,63,40,Customer 22
++ORD-050-1,2026-02-19,SKU017,Product 17,2,66,42,Customer 20
++ORD-050-2,2026-02-19,SKU018,Product 18,3,69,,Customer 21
++ORD-050-3,2026-02-19,SKU019,Product 19,4,72,,Customer 22
++ORD-050-4,2026-02-19,SKU020,Product 20,1,75,,Customer 23
++ORD-051-1,2026-02-20,SKU001,Product 01,3,18,10,Customer 21
++ORD-051-2,2026-02-20,SKU002,Product 02,4,21,12,Customer 22
++ORD-051-3,2026-02-20,SKU003,Product 03,1,24,14,Customer 23
++ORD-051-4,2026-02-20,SKU004,Product 04,2,27,16,Customer 24
++ORD-052-1,2026-02-21,SKU005,Product 05,4,30,18,Customer 22
++ORD-052-2,2026-02-21,SKU006,Product 06,1,33,20,Customer 23
++ORD-052-3,2026-02-21,SKU007,Product 07,2,36,22,Customer 24
++ORD-052-4,2026-02-21,SKU008,Product 08,3,39,24,Customer 25
++ORD-053-1,2026-02-22,SKU009,Product 09,1,42,26,Customer 23
++ORD-053-2,2026-02-22,SKU010,Product 10,2,45,28,Customer 24
++ORD-053-3,2026-02-22,SKU011,Product 11,3,48,30,Customer 25
++ORD-053-4,2026-02-22,SKU012,Product 12,4,51,32,Customer 26
++ORD-054-1,2026-02-23,SKU013,Product 13,2,54,34,Customer 24
++ORD-054-2,2026-02-23,SKU014,Product 14,3,57,36,Customer 25
++ORD-054-3,2026-02-23,SKU015,Product 15,4,60,38,Customer 26
++ORD-054-4,2026-02-23,SKU016,Product 16,1,63,40,Customer 27
++ORD-055-1,2026-02-24,SKU017,Product 17,3,66,42,Customer 25
++ORD-055-2,2026-02-24,SKU018,Product 18,4,69,,Customer 26
++ORD-055-3,2026-02-24,SKU019,Product 19,1,72,,Customer 27
++ORD-055-4,2026-02-24,SKU020,Product 20,2,75,,Customer 28
++ORD-056-1,2026-02-25,SKU001,Product 01,4,18,10,Customer 26
++ORD-056-2,2026-02-25,SKU002,Product 02,1,21,12,Customer 27
++ORD-056-3,2026-02-25,SKU003,Product 03,2,24,14,Customer 28
++ORD-056-4,2026-02-25,SKU004,Product 04,3,27,16,Customer 29
++ORD-057-1,2026-02-26,SKU005,Product 05,1,30,18,Customer 27
++ORD-057-2,2026-02-26,SKU006,Product 06,2,33,20,Customer 28
++ORD-057-3,2026-02-26,SKU007,Product 07,3,36,22,Customer 29
++ORD-057-4,2026-02-26,SKU008,Product 08,4,39,24,Customer 30
++ORD-058-1,2026-02-27,SKU009,Product 09,2,42,26,Customer 28
++ORD-058-2,2026-02-27,SKU010,Product 10,3,45,28,Customer 29
++ORD-058-3,2026-02-27,SKU011,Product 11,4,48,30,Customer 30
++ORD-058-4,2026-02-27,SKU012,Product 12,1,51,32,Customer 01
++ORD-059-1,2026-02-28,SKU013,Product 13,3,54,34,Customer 29
++ORD-059-2,2026-02-28,SKU014,Product 14,4,57,36,Customer 30
++ORD-059-3,2026-02-28,SKU015,Product 15,1,60,38,Customer 01
++ORD-059-4,2026-02-28,SKU016,Product 16,2,63,40,Customer 02
++ORD-060-1,2026-03-01,SKU017,Product 17,4,66,42,Customer 30
++ORD-060-2,2026-03-01,SKU018,Product 18,1,69,,Customer 01
++ORD-060-3,2026-03-01,SKU019,Product 19,2,72,,Customer 02
++ORD-060-4,2026-03-01,SKU020,Product 20,3,75,,Customer 03
++ORD-061-1,2026-03-02,SKU001,Product 01,1,18,10,Customer 01
++ORD-061-2,2026-03-02,SKU002,Product 02,2,21,12,Customer 02
++ORD-061-3,2026-03-02,SKU003,Product 03,3,24,14,Customer 03
++ORD-061-4,2026-03-02,SKU004,Product 04,4,27,16,Customer 04
++ORD-062-1,2026-03-03,SKU005,Product 05,2,30,18,Customer 02
++ORD-062-2,2026-03-03,SKU006,Product 06,3,33,20,Customer 03
++ORD-062-3,2026-03-03,SKU007,Product 07,4,36,22,Customer 04
++ORD-062-4,2026-03-03,SKU008,Product 08,1,39,24,Customer 05
++ORD-063-1,2026-03-04,SKU009,Product 09,3,42,26,Customer 03
++ORD-063-2,2026-03-04,SKU010,Product 10,4,45,28,Customer 04
++ORD-063-3,2026-03-04,SKU011,Product 11,1,48,30,Customer 05
++ORD-063-4,2026-03-04,SKU012,Product 12,2,51,32,Customer 06
++ORD-064-1,2026-03-05,SKU013,Product 13,4,54,34,Customer 04
++ORD-064-2,2026-03-05,SKU014,Product 14,1,57,36,Customer 05
++ORD-064-3,2026-03-05,SKU015,Product 15,2,60,38,Customer 06
++ORD-064-4,2026-03-05,SKU016,Product 16,3,63,40,Customer 07
++ORD-065-1,2026-03-06,SKU017,Product 17,1,66,42,Customer 05
++ORD-065-2,2026-03-06,SKU018,Product 18,2,69,,Customer 06
++ORD-065-3,2026-03-06,SKU019,Product 19,3,72,,Customer 07
++ORD-065-4,2026-03-06,SKU020,Product 20,4,75,,Customer 08
++ORD-066-1,2026-03-07,SKU001,Product 01,2,18,10,Customer 06
++ORD-066-2,2026-03-07,SKU002,Product 02,3,21,12,Customer 07
++ORD-066-3,2026-03-07,SKU003,Product 03,4,24,14,Customer 08
++ORD-066-4,2026-03-07,SKU004,Product 04,1,27,16,Customer 09
++ORD-067-1,2026-03-08,SKU005,Product 05,3,30,18,Customer 07
++ORD-067-2,2026-03-08,SKU006,Product 06,4,33,20,Customer 08
++ORD-067-3,2026-03-08,SKU007,Product 07,1,36,22,Customer 09
++ORD-067-4,2026-03-08,SKU008,Product 08,2,39,24,Customer 10
++ORD-068-1,2026-03-09,SKU009,Product 09,4,42,26,Customer 08
++ORD-068-2,2026-03-09,SKU010,Product 10,1,45,28,Customer 09
++ORD-068-3,2026-03-09,SKU011,Product 11,2,48,30,Customer 10
++ORD-068-4,2026-03-09,SKU012,Product 12,3,51,32,Customer 11
++ORD-069-1,2026-03-10,SKU013,Product 13,1,54,34,Customer 09
++ORD-069-2,2026-03-10,SKU014,Product 14,2,57,36,Customer 10
++ORD-069-3,2026-03-10,SKU015,Product 15,3,60,38,Customer 11
++ORD-069-4,2026-03-10,SKU016,Product 16,4,63,40,Customer 12
++ORD-070-1,2026-03-11,SKU017,Product 17,2,66,42,Customer 10
++ORD-070-2,2026-03-11,SKU018,Product 18,3,69,,Customer 11
++ORD-070-3,2026-03-11,SKU019,Product 19,4,72,,Customer 12
++ORD-070-4,2026-03-11,SKU020,Product 20,1,75,,Customer 13
++ORD-071-1,2026-03-12,SKU001,Product 01,3,18,10,Customer 11
++ORD-071-2,2026-03-12,SKU002,Product 02,4,21,12,Customer 12
++ORD-071-3,2026-03-12,SKU003,Product 03,1,24,14,Customer 13
++ORD-071-4,2026-03-12,SKU004,Product 04,2,27,16,Customer 14
++ORD-072-1,2026-03-13,SKU005,Product 05,4,30,18,Customer 12
++ORD-072-2,2026-03-13,SKU006,Product 06,1,33,20,Customer 13
++ORD-072-3,2026-03-13,SKU007,Product 07,2,36,22,Customer 14
++ORD-072-4,2026-03-13,SKU008,Product 08,3,39,24,Customer 15
++ORD-073-1,2026-03-14,SKU009,Product 09,1,42,26,Customer 13
++ORD-073-2,2026-03-14,SKU010,Product 10,2,45,28,Customer 14
++ORD-073-3,2026-03-14,SKU011,Product 11,3,48,30,Customer 15
++ORD-073-4,2026-03-14,SKU012,Product 12,4,51,32,Customer 16
++ORD-074-1,2026-03-15,SKU013,Product 13,2,54,34,Customer 14
++ORD-074-2,2026-03-15,SKU014,Product 14,3,57,36,Customer 15
++ORD-074-3,2026-03-15,SKU015,Product 15,4,60,38,Customer 16
++ORD-074-4,2026-03-15,SKU016,Product 16,1,63,40,Customer 17
++ORD-075-1,2026-03-16,SKU017,Product 17,3,66,42,Customer 15
++ORD-075-2,2026-03-16,SKU018,Product 18,4,69,,Customer 16
++ORD-075-3,2026-03-16,SKU019,Product 19,1,72,,Customer 17
++ORD-075-4,2026-03-16,SKU020,Product 20,2,75,,Customer 18
++ORD-076-1,2026-03-17,SKU001,Product 01,4,18,10,Customer 16
++ORD-076-2,2026-03-17,SKU002,Product 02,1,21,12,Customer 17
++ORD-076-3,2026-03-17,SKU003,Product 03,2,24,14,Customer 18
++ORD-076-4,2026-03-17,SKU004,Product 04,3,27,16,Customer 19
++ORD-077-1,2026-03-18,SKU005,Product 05,1,30,18,Customer 17
++ORD-077-2,2026-03-18,SKU006,Product 06,2,33,20,Customer 18
++ORD-077-3,2026-03-18,SKU007,Product 07,3,36,22,Customer 19
++ORD-077-4,2026-03-18,SKU008,Product 08,4,39,24,Customer 20
++ORD-078-1,2026-03-19,SKU009,Product 09,2,42,26,Customer 18
++ORD-078-2,2026-03-19,SKU010,Product 10,3,45,28,Customer 19
++ORD-078-3,2026-03-19,SKU011,Product 11,4,48,30,Customer 20
++ORD-078-4,2026-03-19,SKU012,Product 12,1,51,32,Customer 21
++ORD-079-1,2026-03-20,SKU013,Product 13,3,54,34,Customer 19
++ORD-079-2,2026-03-20,SKU014,Product 14,4,57,36,Customer 20
++ORD-079-3,2026-03-20,SKU015,Product 15,1,60,38,Customer 21
++ORD-079-4,2026-03-20,SKU016,Product 16,2,63,40,Customer 22
++ORD-080-1,2026-03-21,SKU017,Product 17,4,66,42,Customer 20
++ORD-080-2,2026-03-21,SKU018,Product 18,1,69,,Customer 21
++ORD-080-3,2026-03-21,SKU019,Product 19,2,72,,Customer 22
++ORD-080-4,2026-03-21,SKU020,Product 20,3,75,,Customer 23
++ORD-081-1,2026-03-22,SKU001,Product 01,1,18,10,Customer 21
++ORD-081-2,2026-03-22,SKU002,Product 02,2,21,12,Customer 22
++ORD-081-3,2026-03-22,SKU003,Product 03,3,24,14,Customer 23
++ORD-081-4,2026-03-22,SKU004,Product 04,4,27,16,Customer 24
++ORD-082-1,2026-03-23,SKU005,Product 05,2,30,18,Customer 22
++ORD-082-2,2026-03-23,SKU006,Product 06,3,33,20,Customer 23
++ORD-082-3,2026-03-23,SKU007,Product 07,4,36,22,Customer 24
++ORD-082-4,2026-03-23,SKU008,Product 08,1,39,24,Customer 25
++ORD-083-1,2026-03-24,SKU009,Product 09,3,42,26,Customer 23
++ORD-083-2,2026-03-24,SKU010,Product 10,4,45,28,Customer 24
++ORD-083-3,2026-03-24,SKU011,Product 11,1,48,30,Customer 25
++ORD-083-4,2026-03-24,SKU012,Product 12,2,51,32,Customer 26
++ORD-084-1,2026-03-25,SKU013,Product 13,4,54,34,Customer 24
++ORD-084-2,2026-03-25,SKU014,Product 14,1,57,36,Customer 25
++ORD-084-3,2026-03-25,SKU015,Product 15,2,60,38,Customer 26
++ORD-084-4,2026-03-25,SKU016,Product 16,3,63,40,Customer 27
++ORD-085-1,2026-03-26,SKU017,Product 17,1,66,42,Customer 25
++ORD-085-2,2026-03-26,SKU018,Product 18,2,69,,Customer 26
++ORD-085-3,2026-03-26,SKU019,Product 19,3,72,,Customer 27
++ORD-085-4,2026-03-26,SKU020,Product 20,4,75,,Customer 28
++ORD-086-1,2026-03-27,SKU001,Product 01,2,18,10,Customer 26
++ORD-086-2,2026-03-27,SKU002,Product 02,3,21,12,Customer 27
++ORD-086-3,2026-03-27,SKU003,Product 03,4,24,14,Customer 28
++ORD-086-4,2026-03-27,SKU004,Product 04,1,27,16,Customer 29
++ORD-087-1,2026-03-28,SKU005,Product 05,3,30,18,Customer 27
++ORD-087-2,2026-03-28,SKU006,Product 06,4,33,20,Customer 28
++ORD-087-3,2026-03-28,SKU007,Product 07,1,36,22,Customer 29
++ORD-087-4,2026-03-28,SKU008,Product 08,2,39,24,Customer 30
++ORD-088-1,2026-03-29,SKU009,Product 09,4,42,26,Customer 28
++ORD-088-2,2026-03-29,SKU010,Product 10,1,45,28,Customer 29
++ORD-088-3,2026-03-29,SKU011,Product 11,2,48,30,Customer 30
++ORD-088-4,2026-03-29,SKU012,Product 12,3,51,32,Customer 01
++ORD-089-1,2026-03-30,SKU013,Product 13,1,54,34,Customer 29
++ORD-089-2,2026-03-30,SKU014,Product 14,2,57,36,Customer 30
++ORD-089-3,2026-03-30,SKU015,Product 15,3,60,38,Customer 01
++ORD-089-4,2026-03-30,SKU016,Product 16,4,63,40,Customer 02
++ORD-090-1,2026-03-31,SKU017,Product 17,2,66,42,Customer 30
++ORD-090-2,2026-03-31,SKU018,Product 18,3,69,,Customer 01
++ORD-090-3,2026-03-31,SKU019,Product 19,4,72,,Customer 02
++ORD-090-4,2026-03-31,SKU020,Product 20,1,75,,Customer 03
+diff --git a/backend/tests/test_sales_kpis.py b/backend/tests/test_sales_kpis.py
+new file mode 100644
+index 0000000..235dafd
+--- /dev/null
++++ b/backend/tests/test_sales_kpis.py
+@@ -0,0 +1,177 @@
++import uuid
++from datetime import date
++
++from fastapi.testclient import TestClient
++from psycopg2.extras import register_uuid
++
++register_uuid()
++
++from app.main import app
++from app.routes_sales import router as sales_router
++from app import auth as auth_module, config
++auth_module.jwt_secret = lambda: config.JWT_SECRET
++
++app.include_router(sales_router)
++from tests.conftest import make_token
++from tests.helpers import new_job
++
++
++client = TestClient(app)
++
++
++def seed_sales(conn, biz, rows):
++    job = new_job(conn, biz, "sales", "Order No,Date,SKU,Product,Qty,Unit Price,Customer\nTEST,01/10/2026,P1,Test,1,10,Test\n")
++
++    cur = conn.cursor()
++    products = {}
++
++    for order_id, sale_date, sku, quantity, unit_price, total in rows:
++        if sku not in products:
++            cur.execute(
++                """
++                INSERT INTO products
++                    (business_id, job_id, product_key, product_name, cost_price)
++                VALUES (%s, %s, %s, %s, %s)
++                RETURNING product_id
++                """,
++                (biz, job, sku, sku, 5),
++            )
++            products[sku] = cur.fetchone()[0]
++
++        cur.execute(
++            """
++            INSERT INTO sales
++                (business_id, job_id, product_id, order_id,
++                 sale_date, quantity, unit_price, total_amount)
++            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
++            """,
++            (
++                biz, job, products[sku], order_id,
++                sale_date, quantity, unit_price, total,
++            ),
++        )
++
++    conn.commit()
++
++
++def auth(biz):
++    return {"Authorization": "Bearer " + make_token(biz)}
++
++
++def test_kpis_return_correct_totals(conn, biz):
++    seed_sales(conn, biz, [
++        ("O1", date(2026, 10, 1), "P1", 2, 10, 20),
++        ("O1", date(2026, 10, 1), "P2", 1, 15, 15),
++        ("O2", date(2026, 10, 3), "P1", 3, 10, 30),
++    ])
++
++    response = client.get("/analytics/sales/kpis", headers=auth(biz))
++
++    assert response.status_code == 200
++    data = response.json()
++    assert data["gross_revenue"] == 65.00
++    assert data["orders"] == 2
++    assert data["units_sold"] == 6
++    assert data["avg_order_value"] == 32.50
++    assert data["range"] == {"from": "2026-10-01", "to": "2026-10-03"}
++
++
++def test_kpis_apply_inclusive_date_filters(conn, biz):
++    seed_sales(conn, biz, [
++        ("O1", date(2026, 10, 1), "P1", 1, 10, 10),
++        ("O2", date(2026, 10, 2), "P1", 2, 10, 20),
++        ("O3", date(2026, 10, 3), "P1", 3, 10, 30),
++    ])
++
++    response = client.get(
++        "/analytics/sales/kpis?from=2026-10-02&to=2026-10-03",
++        headers=auth(biz),
++    )
++
++    assert response.status_code == 200
++    assert response.json()["gross_revenue"] == 50.00
++    assert response.json()["orders"] == 2
++
++
++def test_daily_trend_includes_empty_dates(conn, biz):
++    seed_sales(conn, biz, [
++        ("O1", date(2026, 10, 1), "P1", 1, 10, 10),
++        ("O2", date(2026, 10, 3), "P1", 1, 20, 20),
++    ])
++
++    response = client.get(
++        "/analytics/sales/trend?from=2026-10-01&to=2026-10-03",
++        headers=auth(biz),
++    )
++
++    assert response.status_code == 200
++    assert response.json()["data"] == [
++        {"period": "2026-10-01", "revenue": 10.00},
++        {"period": "2026-10-02", "revenue": 0.00},
++        {"period": "2026-10-03", "revenue": 20.00},
++    ]
++
++
++def test_monthly_trend_includes_empty_months(conn, biz):
++    seed_sales(conn, biz, [
++        ("O1", date(2026, 10, 5), "P1", 1, 10, 10),
++        ("O2", date(2026, 12, 5), "P1", 1, 20, 20),
++    ])
++
++    response = client.get(
++        "/analytics/sales/trend?from=2026-10-01&to=2026-12-31&granularity=month",
++        headers=auth(biz),
++    )
++
++    assert response.status_code == 200
++    assert response.json()["data"] == [
++        {"period": "2026-10-01", "revenue": 10.00},
++        {"period": "2026-11-01", "revenue": 0.00},
++        {"period": "2026-12-01", "revenue": 20.00},
++    ]
++
++
++def test_no_sales_returns_zero_kpis_and_empty_trend(biz):
++    response = client.get("/analytics/sales/kpis", headers=auth(biz))
++
++    assert response.status_code == 200
++    assert response.json()["gross_revenue"] == 0.00
++    assert response.json()["orders"] == 0
++    assert response.json()["units_sold"] == 0
++    assert response.json()["avg_order_value"] is None
++
++    trend = client.get("/analytics/sales/trend", headers=auth(biz))
++    assert trend.status_code == 200
++    assert trend.json()["data"] == []
++
++
++def test_invalid_date_range_returns_422(biz):
++    response = client.get(
++        "/analytics/sales/kpis?from=2026-10-10&to=2026-10-01",
++        headers=auth(biz),
++    )
++    assert response.status_code == 422
++
++
++def test_missing_token_returns_401():
++    response = client.get("/analytics/sales/kpis")
++    assert response.status_code == 401
++
++
++def test_business_cannot_see_another_business_sales(conn, biz):
++    other_biz = uuid.uuid4()
++    cur = conn.cursor()
++    cur.execute(
++        "INSERT INTO businesses (business_id, business_name) VALUES (%s, %s)",
++        (str(other_biz), "Other business"),
++    )
++    conn.commit()
++
++    seed_sales(conn, other_biz, [
++        ("O1", date(2026, 10, 1), "P1", 1, 100, 100),
++    ])
++
++    response = client.get("/analytics/sales/kpis", headers=auth(biz))
++    assert response.status_code == 200
++    assert response.json()["gross_revenue"] == 0.00
++    assert response.json()["orders"] == 0
+-- 
+2.43.0
+
+
+From 147ded7b9fb132c9ce70106685c1593563854040 Mon Sep 17 00:00:00 2001
+From: x <x@x>
+Date: Wed, 18 Nov 2026 05:38:49 +0000
+Subject: [PATCH 2/4] pick 69e0125 (no NOTES/zip)
+
+---
+ backend/app/routes_products.py             | 244 +++++++++++++++++++++
+ backend/docs/checks/P2-24_manual_check.sql |  78 +++++++
+ backend/tests/test_product_ranking.py      | 230 +++++++++++++++++++
+ 3 files changed, 552 insertions(+)
+ create mode 100644 backend/app/routes_products.py
+ create mode 100644 backend/docs/checks/P2-24_manual_check.sql
+ create mode 100644 backend/tests/test_product_ranking.py
+
+diff --git a/backend/app/routes_products.py b/backend/app/routes_products.py
+new file mode 100644
+index 0000000..7a11018
+--- /dev/null
++++ b/backend/app/routes_products.py
+@@ -0,0 +1,244 @@
++"""P2-24-BE: Business-scoped product performance ranking API."""
++
++import datetime as dt
++import uuid
++from decimal import Decimal
++
++from fastapi import APIRouter, Depends, HTTPException, Query
++
++from .auth import current_business_id
++from .db import get_conn
++
++
++router = APIRouter(
++    prefix="/analytics/products",
++    tags=["product analytics"]
++)
++
++
++def money(value):
++    if value is None:
++        return None
++    return float(Decimal(str(value)).quantize(Decimal("0.01")))
++
++
++def resolve_range(conn, business_id, date_from, date_to):
++    cur = conn.cursor()
++
++    cur.execute(
++        """
++        SELECT MIN(s.sale_date), MAX(s.sale_date)
++        FROM sales s
++        WHERE s.business_id = %s
++        """,
++        (business_id,)
++    )
++
++    first_date, last_date = cur.fetchone()
++
++    if first_date is None:
++        return None, None
++
++    resolved_from = date_from or first_date
++    resolved_to = date_to or last_date
++
++    return resolved_from, resolved_to
++
++
++@router.get("/ranking")
++def product_ranking(
++    date_from: dt.date = Query(default=None, alias="from"),
++    date_to: dt.date = Query(default=None, alias="to"),
++    sort: str = Query(default="revenue"),
++    limit: int = Query(default=10, ge=1, le=50),
++    biz: uuid.UUID = Depends(current_business_id),
++    conn=Depends(get_conn)
++):
++    if sort not in ("revenue", "margin"):
++        raise HTTPException(
++            status_code=422,
++            detail="sort must be revenue or margin"
++        )
++
++    if date_from and date_to and date_from > date_to:
++        raise HTTPException(
++            status_code=422,
++            detail="from date must not be after to date"
++        )
++
++    resolved_from, resolved_to = resolve_range(
++        conn, biz, date_from, date_to
++    )
++
++    if resolved_from is None:
++        return {
++            "from": None,
++            "to": None,
++            "previous_range": None,
++            "sort": sort,
++            "limit": limit,
++            "products_without_cost": 0,
++            "data": []
++        }
++
++    if resolved_from > resolved_to:
++        raise HTTPException(
++            status_code=422,
++            detail="from date must not be after to date"
++        )
++
++    period_days = (resolved_to - resolved_from).days + 1
++    previous_to = resolved_from - dt.timedelta(days=1)
++    previous_from = previous_to - dt.timedelta(days=period_days - 1)
++
++    cur = conn.cursor()
++
++    cur.execute(
++        """
++        WITH current_sales AS (
++            SELECT
++                product_id,
++                SUM(total_amount) AS revenue,
++                SUM(quantity) AS units
++            FROM sales
++            WHERE business_id = %s
++              AND sale_date >= %s
++              AND sale_date <= %s
++            GROUP BY product_id
++        ),
++        previous_sales AS (
++            SELECT
++                product_id,
++                SUM(total_amount) AS revenue,
++                SUM(quantity) AS units
++            FROM sales
++            WHERE business_id = %s
++              AND sale_date >= %s
++              AND sale_date <= %s
++            GROUP BY product_id
++        )
++        SELECT
++            p.product_id,
++            p.product_key,
++            p.product_name,
++            p.category,
++            p.cost_price,
++            COALESCE(cs.revenue, 0) AS revenue,
++            COALESCE(cs.units, 0) AS units,
++            COALESCE(ps.revenue, 0) AS previous_revenue,
++            COALESCE(ps.units, 0) AS previous_units
++        FROM products p
++        LEFT JOIN current_sales cs
++            ON cs.product_id = p.product_id
++        LEFT JOIN previous_sales ps
++            ON ps.product_id = p.product_id
++        WHERE p.business_id = %s
++          AND cs.product_id IS NOT NULL
++        """,
++        (
++            biz,
++            resolved_from,
++            resolved_to,
++            biz,
++            previous_from,
++            previous_to,
++            biz
++        )
++    )
++
++    rows = cur.fetchall()
++
++    products = []
++    products_without_cost = 0
++
++    for row in rows:
++        (
++            product_id,
++            product_key,
++            product_name,
++            category,
++            cost_price,
++            revenue,
++            units,
++            previous_revenue,
++            previous_units
++        ) = row
++
++        revenue = Decimal(str(revenue))
++        previous_revenue = Decimal(str(previous_revenue))
++        units = int(units)
++        previous_units = int(previous_units)
++
++        if cost_price is None:
++            margin = None
++            margin_pct = None
++            products_without_cost += 1
++        else:
++            margin = revenue - (
++                Decimal(units) * Decimal(str(cost_price))
++            )
++
++            margin_pct = (
++                float(margin / revenue * 100)
++                if revenue != 0
++                else None
++            )
++
++        revenue_change_pct = (
++            float(
++                (revenue - previous_revenue)
++                / previous_revenue * 100
++            )
++            if previous_revenue != 0
++            else None
++        )
++
++        products.append({
++            "product_id": product_id,
++            "product_key": product_key,
++            "product_name": product_name,
++            "category": category,
++            "revenue": money(revenue),
++            "units": units,
++            "margin": money(margin),
++            "margin_pct": (
++                round(margin_pct, 2)
++                if margin_pct is not None
++                else None
++            ),
++            "previous_revenue": money(previous_revenue),
++            "previous_units": previous_units,
++            "revenue_change_pct": (
++                round(revenue_change_pct, 2)
++                if revenue_change_pct is not None
++                else None
++            )
++        })
++
++    if sort == "margin":
++        products = [
++            item for item in products
++            if item["margin"] is not None
++        ]
++        products.sort(
++            key=lambda item: item["margin"],
++            reverse=True
++        )
++    else:
++        products.sort(
++            key=lambda item: item["revenue"],
++            reverse=True
++        )
++
++    return {
++        "from": resolved_from.isoformat(),
++        "to": resolved_to.isoformat(),
++        "previous_range": {
++            "from": previous_from.isoformat(),
++            "to": previous_to.isoformat()
++        },
++        "sort": sort,
++        "limit": limit,
++        "products_without_cost": products_without_cost,
++        "data": products[:limit]
++    }
+diff --git a/backend/docs/checks/P2-24_manual_check.sql b/backend/docs/checks/P2-24_manual_check.sql
+new file mode 100644
+index 0000000..c9058a6
+--- /dev/null
++++ b/backend/docs/checks/P2-24_manual_check.sql
+@@ -0,0 +1,78 @@
++-- P2-24: Product Performance Ranking manual verification
++-- Replace the values below with a real business UUID and test dates.
++
++\set business_id 'YOUR-BUSINESS-UUID'
++\set date_from '2026-01-10'
++\set date_to '2026-01-11'
++
++-- 1. Current-period product revenue, units and margin.
++WITH current_sales AS (
++    SELECT
++        product_id,
++        SUM(total_amount) AS revenue,
++        SUM(quantity) AS units
++    FROM sales
++    WHERE business_id = :'business_id'::uuid
++      AND sale_date BETWEEN :'date_from'::date AND :'date_to'::date
++    GROUP BY product_id
++)
++SELECT
++    p.product_id,
++    p.product_key,
++    p.product_name,
++    cs.revenue,
++    cs.units,
++    p.cost_price,
++    CASE
++        WHEN p.cost_price IS NULL THEN NULL
++        ELSE cs.revenue - (cs.units * p.cost_price)
++    END AS margin,
++    CASE
++        WHEN p.cost_price IS NULL OR cs.revenue = 0 THEN NULL
++        ELSE ROUND(
++            ((cs.revenue - (cs.units * p.cost_price))
++             / cs.revenue) * 100, 2
++        )
++    END AS margin_pct
++FROM products p
++JOIN current_sales cs ON cs.product_id = p.product_id
++WHERE p.business_id = :'business_id'::uuid
++ORDER BY cs.revenue DESC;
++
++-- 2. Previous-period revenue and units.
++WITH date_range AS (
++    SELECT
++        :'date_from'::date AS current_from,
++        :'date_to'::date AS current_to
++),
++previous_sales AS (
++    SELECT
++        s.product_id,
++        SUM(s.total_amount) AS previous_revenue,
++        SUM(s.quantity) AS previous_units
++    FROM sales s
++    CROSS JOIN date_range d
++    WHERE s.business_id = :'business_id'::uuid
++      AND s.sale_date BETWEEN
++          (d.current_from - (d.current_to - d.current_from + 1))
++          AND (d.current_from - 1)
++    GROUP BY s.product_id
++)
++SELECT
++    p.product_key,
++    COALESCE(ps.previous_revenue, 0) AS previous_revenue,
++    COALESCE(ps.previous_units, 0) AS previous_units
++FROM products p
++JOIN previous_sales ps ON ps.product_id = p.product_id
++WHERE p.business_id = :'business_id'::uuid
++ORDER BY previous_revenue DESC;
++
++-- 3. Count products without cost in the current period.
++SELECT COUNT(DISTINCT s.product_id) AS products_without_cost
++FROM sales s
++JOIN products p
++  ON p.product_id = s.product_id
++ AND p.business_id = s.business_id
++WHERE s.business_id = :'business_id'::uuid
++  AND s.sale_date BETWEEN :'date_from'::date AND :'date_to'::date
++  AND p.cost_price IS NULL;
+diff --git a/backend/tests/test_product_ranking.py b/backend/tests/test_product_ranking.py
+new file mode 100644
+index 0000000..ce6637b
+--- /dev/null
++++ b/backend/tests/test_product_ranking.py
+@@ -0,0 +1,230 @@
++import uuid
++from datetime import date
++from decimal import Decimal
++
++import pytest
++from fastapi.testclient import TestClient
++from psycopg2.extras import register_uuid
++
++register_uuid()
++
++from app.main import app
++from app.routes_products import router as products_router
++from app import auth as auth_module, config
++
++auth_module.jwt_secret = lambda: config.JWT_SECRET
++app.include_router(products_router)
++
++from tests.conftest import make_token
++from tests.helpers import new_job
++
++client = TestClient(app)
++
++
++def add_product(conn, biz, job, key, cost):
++    cur = conn.cursor()
++    cur.execute(
++        """
++        INSERT INTO products
++            (business_id, job_id, product_key, product_name, cost_price)
++        VALUES (%s, %s, %s, %s, %s)
++        RETURNING product_id
++        """,
++        (biz, job, key, f"Product {key}", cost),
++    )
++    product_id = cur.fetchone()[0]
++    conn.commit()
++    return product_id
++
++
++def add_sale(conn, biz, job, product_id, order_id, sale_date, quantity, amount):
++    cur = conn.cursor()
++    cur.execute(
++        """
++        INSERT INTO sales
++            (business_id, job_id, product_id, order_id, sale_date,
++             quantity, unit_price, total_amount)
++        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
++        """,
++        (
++            biz, job, product_id, order_id, sale_date,
++            quantity, amount / quantity, amount,
++        ),
++    )
++    conn.commit()
++
++
++def setup_sales(conn, biz):
++    job = new_job(
++        conn,
++        biz,
++        "sales",
++        "Order No,Date,SKU,Product,Qty,Unit Price,Customer\n"
++        "DUMMY,08/01/2026,DUMMY,Dummy,1,1,Test\n",
++    )
++    return job
++
++
++def headers(biz):
++    return {"Authorization": f"Bearer {make_token(biz)}"}
++
++
++def test_revenue_margin_and_previous_period(conn, biz):
++    job = setup_sales(conn, biz)
++    product = add_product(conn, biz, job, "P1", Decimal("4.00"))
++
++    add_sale(conn, biz, job, product, "OLD-1", date(2026, 1, 8), 5, Decimal("50"))
++    add_sale(conn, biz, job, product, "NEW-1", date(2026, 1, 10), 10, Decimal("100"))
++    add_sale(conn, biz, job, product, "NEW-2", date(2026, 1, 11), 5, Decimal("50"))
++
++    response = client.get(
++        "/analytics/products/ranking?from=2026-01-10&to=2026-01-11",
++        headers=headers(biz),
++    )
++
++    assert response.status_code == 200
++    body = response.json()
++    assert body["from"] == "2026-01-10"
++    assert body["to"] == "2026-01-11"
++    assert body["previous_range"] == {
++        "from": "2026-01-08",
++        "to": "2026-01-09",
++    }
++
++    item = body["data"][0]
++    assert item["revenue"] == 150.0
++    assert item["units"] == 15
++    assert item["margin"] == 90.0
++    assert item["margin_pct"] == 60.0
++    assert item["previous_revenue"] == 50.0
++    assert item["previous_units"] == 5
++    assert item["revenue_change_pct"] == 200.0
++
++
++def test_products_without_cost_have_null_margin(conn, biz):
++    job = setup_sales(conn, biz)
++    product = add_product(conn, biz, job, "NO-COST", None)
++    add_sale(conn, biz, job, product, "SALE-1", date(2026, 1, 10), 2, Decimal("40"))
++
++    response = client.get(
++        "/analytics/products/ranking?from=2026-01-10&to=2026-01-10",
++        headers=headers(biz),
++    )
++
++    assert response.status_code == 200
++    item = response.json()["data"][0]
++    assert item["margin"] is None
++    assert item["margin_pct"] is None
++    assert response.json()["products_without_cost"] == 1
++
++
++def test_margin_sort_excludes_products_without_cost(conn, biz):
++    job = setup_sales(conn, biz)
++    known = add_product(conn, biz, job, "KNOWN", Decimal("2.00"))
++    unknown = add_product(conn, biz, job, "UNKNOWN", None)
++
++    add_sale(conn, biz, job, known, "KNOWN-1", date(2026, 1, 10), 2, Decimal("20"))
++    add_sale(conn, biz, job, unknown, "UNKNOWN-1", date(2026, 1, 10), 2, Decimal("30"))
++
++    response = client.get(
++        "/analytics/products/ranking?from=2026-01-10&to=2026-01-10&sort=margin",
++        headers=headers(biz),
++    )
++
++    assert response.status_code == 200
++    body = response.json()
++    assert body["products_without_cost"] == 1
++    assert len(body["data"]) == 1
++    assert body["data"][0]["product_key"] == "KNOWN"
++
++
++def test_previous_period_only_product_is_not_ranked(conn, biz):
++    job = setup_sales(conn, biz)
++    product = add_product(conn, biz, job, "OLD-ONLY", Decimal("2.00"))
++    add_sale(conn, biz, job, product, "OLD-SALE", date(2026, 1, 8), 1, Decimal("10"))
++
++    response = client.get(
++        "/analytics/products/ranking?from=2026-01-10&to=2026-01-11",
++        headers=headers(biz),
++    )
++
++    assert response.status_code == 200
++    assert response.json()["data"] == []
++
++
++def test_no_sales_returns_empty_ranking(conn, biz):
++    response = client.get(
++        "/analytics/products/ranking",
++        headers=headers(biz),
++    )
++
++    assert response.status_code == 200
++    assert response.json()["data"] == []
++    assert response.json()["from"] is None
++    assert response.json()["to"] is None
++
++
++def test_invalid_sort_returns_422(conn, biz):
++    response = client.get(
++        "/analytics/products/ranking?sort=unknown",
++        headers=headers(biz),
++    )
++    assert response.status_code == 422
++
++
++def test_invalid_date_range_returns_422(conn, biz):
++    response = client.get(
++        "/analytics/products/ranking?from=2026-01-12&to=2026-01-10",
++        headers=headers(biz),
++    )
++    assert response.status_code == 422
++
++
++def test_limit_above_50_returns_422(conn, biz):
++    response = client.get(
++        "/analytics/products/ranking?limit=51",
++        headers=headers(biz),
++    )
++    assert response.status_code == 422
++
++
++def test_missing_token_returns_401():
++    response = client.get("/analytics/products/ranking")
++    assert response.status_code == 401
++
++
++def test_tenant_isolation(conn, biz):
++    cur = conn.cursor()
++    cur.execute(
++        """
++        INSERT INTO businesses (business_name)
++        VALUES (%s)
++        RETURNING business_id
++        """,
++        ("Second Test Business",),
++    )
++    other_biz = cur.fetchone()[0]
++    conn.commit()
++
++    other_job = new_job(
++        conn,
++        other_biz,
++        "sales",
++        "Order No,Date,SKU,Product,Qty,Unit Price,Customer\n"
++        "DUMMY,08/01/2026,DUMMY,Dummy,1,1,Test\n",
++    )
++    other_product = add_product(
++        conn, other_biz, other_job, "OTHER-BIZ-PRODUCT", Decimal("5.00")
++    )
++    add_sale(
++        conn, other_biz, other_job, other_product,
++        "OTHER-BIZ-SALE", date(2026, 1, 10), 2, Decimal("100")
++    )
++
++    response = client.get(
++        "/analytics/products/ranking?from=2026-01-10&to=2026-01-10",
++        headers=headers(biz),
++    )
++
++    assert response.status_code == 200
++    assert response.json()["data"] == []
+-- 
+2.43.0
+
+
+From 64d73ab6b32d632000c2f709491a25208f7321aa Mon Sep 17 00:00:00 2001
+From: x <x@x>
+Date: Wed, 18 Nov 2026 05:38:49 +0000
+Subject: [PATCH 3/4] pick 4ec16d8 (no NOTES/zip)
+
+---
+ backend/app/anomalies.py                   | 309 +++++++++++++++++++++
+ backend/app/routes_anomalies.py            | 116 ++++++++
+ backend/docs/checks/P2-29_manual_check.sql |  47 ++++
+ backend/docs/rules/P2-29_anomaly_method.md |  40 +++
+ backend/tests/test_anomalies.py            | 293 +++++++++++++++++++
+ db/004_create_anomalies.up.sql             |  33 +++
+ 6 files changed, 838 insertions(+)
+ create mode 100644 backend/app/anomalies.py
+ create mode 100644 backend/app/routes_anomalies.py
+ create mode 100644 backend/docs/checks/P2-29_manual_check.sql
+ create mode 100644 backend/docs/rules/P2-29_anomaly_method.md
+ create mode 100644 backend/tests/test_anomalies.py
+ create mode 100644 db/004_create_anomalies.up.sql
+
+diff --git a/backend/app/anomalies.py b/backend/app/anomalies.py
+new file mode 100644
+index 0000000..11330e1
+--- /dev/null
++++ b/backend/app/anomalies.py
+@@ -0,0 +1,309 @@
++"""P2-29: Business-scoped anomaly detection."""
++
++import json
++import logging
++import statistics
++import uuid
++from datetime import date, timedelta
++from decimal import Decimal
++
++import psycopg2
++
++logger = logging.getLogger(__name__)
++
++MIN_POINTS = 14
++Z_THRESHOLD = 3.0
++BASELINE_DAYS = 28
++
++
++def _save_anomaly(
++    conn,
++    business_id,
++    anomaly_type,
++    metric_date,
++    observed,
++    expected,
++    severity,
++    evidence,
++    subject_key="",
++):
++    """Insert or update an anomaly without creating duplicates."""
++    cur = conn.cursor()
++    cur.execute(
++        """
++        INSERT INTO anomalies (
++            business_id, anomaly_type, severity, metric_date,
++            observed_value, expected_value, evidence, subject_key
++        )
++        VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s)
++        ON CONFLICT (business_id, anomaly_type, metric_date, subject_key)
++        DO UPDATE SET
++            severity = EXCLUDED.severity,
++            observed_value = EXCLUDED.observed_value,
++            expected_value = EXCLUDED.expected_value,
++            evidence = EXCLUDED.evidence,
++            detected_at = now()
++        RETURNING anomaly_id
++        """,
++        (
++            business_id,
++            anomaly_type,
++            severity,
++            metric_date,
++            observed,
++            expected,
++            json.dumps(evidence, default=str),
++            subject_key,
++        ),
++    )
++    row = cur.fetchone()
++    return row[0]
++
++
++def detect_sales_anomalies(conn, business_id):
++    """Detect unusual daily revenue using the previous 28 calendar days."""
++    cur = conn.cursor()
++    cur.execute(
++        """
++        SELECT sale_date, SUM(total_amount)
++        FROM sales
++        WHERE business_id = %s
++        GROUP BY sale_date
++        ORDER BY sale_date
++        """,
++        (business_id,),
++    )
++    daily = {row[0]: Decimal(str(row[1])) for row in cur.fetchall()}
++
++    if not daily:
++        return 0
++
++    saved = 0
++
++    for target_date in sorted(daily):
++        baseline_start = target_date - timedelta(days=BASELINE_DAYS)
++        baseline = [
++            float(daily.get(baseline_start + timedelta(days=i), 0))
++            for i in range(BASELINE_DAYS)
++        ]
++
++        # Require at least 14 actual sales days in the previous 28 days.
++        actual_points = sum(
++            1 for day in daily
++            if baseline_start <= day < target_date
++        )
++        if actual_points < MIN_POINTS:
++            continue
++
++        # Missing calendar days count as zero revenue in the baseline.
++        observations = baseline
++        mean_value = statistics.mean(observations)
++        std_value = statistics.pstdev(observations)
++
++        if std_value == 0:
++            continue
++
++        observed = float(daily[target_date])
++        z_score = (observed - mean_value) / std_value
++
++        if abs(z_score) < Z_THRESHOLD:
++            continue
++
++        severity = "critical" if abs(z_score) >= 4 else "warning"
++        evidence = {
++            "mean": mean_value,
++            "std": std_value,
++            "z_score": z_score,
++            "series": [
++                {
++                    "date": (baseline_start + timedelta(days=i)).isoformat(),
++                    "revenue": baseline[i],
++                }
++                for i in range(BASELINE_DAYS)
++            ],
++        }
++
++        _save_anomaly(
++            conn,
++            business_id,
++            "sales",
++            target_date,
++            observed,
++            mean_value,
++            severity,
++            evidence,
++        )
++        saved += 1
++
++    return saved
++
++
++def detect_inventory_anomalies(conn, business_id):
++    """Detect stock decreases of at least 50 percent and 10 units."""
++    cur = conn.cursor()
++    cur.execute(
++        """
++        SELECT product_id, snapshot_date, stock_quantity
++        FROM inventory
++        WHERE business_id = %s
++        ORDER BY product_id, snapshot_date
++        """,
++        (business_id,),
++    )
++
++    snapshots = {}
++    for product_id, snapshot_date, quantity in cur.fetchall():
++        snapshots.setdefault(product_id, []).append(
++            (snapshot_date, quantity)
++        )
++
++    saved = 0
++
++    for product_id, records in snapshots.items():
++        for previous, current in zip(records, records[1:]):
++            previous_date, previous_qty = previous
++            current_date, current_qty = current
++
++            decrease = previous_qty - current_qty
++
++            if previous_qty <= 0:
++                continue
++
++            drop_pct = decrease / previous_qty * 100
++
++            if decrease < 10 or drop_pct < 50:
++                continue
++
++            evidence = {
++                "product_id": product_id,
++                "previous_date": previous_date.isoformat(),
++                "current_date": current_date.isoformat(),
++                "previous_quantity": previous_qty,
++                "current_quantity": current_qty,
++                "decrease_units": decrease,
++                "drop_percentage": drop_pct,
++            }
++
++            _save_anomaly(
++                conn,
++                business_id,
++                "inventory",
++                current_date,
++                current_qty,
++                previous_qty,
++                "critical",
++                evidence,
++                subject_key=str(product_id),
++            )
++            saved += 1
++
++    return saved
++
++
++def detect_expense_anomalies(conn, business_id):
++    """Use Aqdas's shared expense flagging function when available."""
++    try:
++        from .expense_flags import flag_categories
++    except ImportError:
++        logger.warning(
++            "Expense anomaly detection skipped: expense_flags integration unavailable"
++        )
++        return 0
++
++    cur = conn.cursor()
++    cur.execute(
++        """
++        SELECT DISTINCT date_trunc('month', expense_date)::date
++        FROM expenses
++        WHERE business_id = %s
++        ORDER BY 1
++        """,
++        (business_id,),
++    )
++    months = [row[0] for row in cur.fetchall()]
++    saved = 0
++
++    for month in months:
++        flagged = flag_categories(conn, business_id, month)
++
++        if not flagged:
++            continue
++
++        for item in flagged:
++            if isinstance(item, dict):
++                category = item.get("category")
++                observed = item.get("observed", 0)
++                expected = item.get("expected", 0)
++            else:
++                category = str(item)
++                observed = 0
++                expected = 0
++
++            if not category:
++                continue
++
++            evidence = {
++                "category": category,
++                "month": month.isoformat(),
++            }
++
++            _save_anomaly(
++                conn,
++                business_id,
++                "expense",
++                month,
++                observed,
++                expected,
++                "warning",
++                evidence,
++                subject_key=str(category),
++            )
++            saved += 1
++
++    return saved
++
++
++def run_detection(conn, business_id):
++    """Run all anomaly detectors for one business."""
++    business_id = str(business_id)
++
++    result = {
++        "sales": 0,
++        "inventory": 0,
++        "expense": 0,
++    }
++
++    try:
++        result["sales"] = detect_sales_anomalies(conn, business_id)
++        result["inventory"] = detect_inventory_anomalies(conn, business_id)
++        result["expense"] = detect_expense_anomalies(conn, business_id)
++        conn.commit()
++        result["total"] = sum(result.values())
++        return result
++    except Exception:
++        conn.rollback()
++        raise
++
++
++def run_all_businesses():
++    """Run detection for every business."""
++    from .db import connect
++
++    conn = connect()
++    try:
++        cur = conn.cursor()
++        cur.execute("SELECT business_id FROM businesses ORDER BY business_id")
++        business_ids = [row[0] for row in cur.fetchall()]
++        results = {}
++
++        for business_id in business_ids:
++            results[str(business_id)] = run_detection(conn, business_id)
++
++        return results
++    finally:
++        conn.close()
++
++
++if __name__ == "__main__":
++    logging.basicConfig(level=logging.INFO)
++    print(json.dumps(run_all_businesses(), indent=2, default=str))
+diff --git a/backend/app/routes_anomalies.py b/backend/app/routes_anomalies.py
+new file mode 100644
+index 0000000..56db730
+--- /dev/null
++++ b/backend/app/routes_anomalies.py
+@@ -0,0 +1,116 @@
++"""P2-29: Business-scoped anomaly API."""
++
++import uuid
++
++from fastapi import APIRouter, Depends, HTTPException, Query
++
++from .auth import current_business_id
++from .db import get_conn
++from .anomalies import run_detection
++
++router = APIRouter(prefix="/anomalies", tags=["anomalies"])
++
++VALID_TYPES = ("sales", "inventory", "expense")
++
++
++def serialize_anomaly(row):
++    anomaly_id, anomaly_type, severity, metric_date, observed, expected, evidence, detected_at = row
++
++    size_pct = None
++    if expected is not None and float(expected) != 0:
++        size_pct = round(
++            (float(observed) - float(expected)) / float(expected) * 100,
++            2,
++        )
++
++    return {
++        "anomaly_id": anomaly_id,
++        "type": anomaly_type,
++        "severity": severity,
++        "metric_date": metric_date,
++        "observed_value": observed,
++        "expected_value": expected,
++        "size_pct": size_pct,
++        "evidence": evidence,
++        "detected_at": detected_at,
++    }
++
++
++@router.get("")
++def list_anomalies(
++    anomaly_type: str | None = Query(default=None, alias="type"),
++    conn=Depends(get_conn),
++    biz: uuid.UUID = Depends(current_business_id),
++):
++    if anomaly_type is not None and anomaly_type not in VALID_TYPES:
++        raise HTTPException(422, "Invalid anomaly type")
++
++    biz = str(biz)
++    cur = conn.cursor()
++
++    # Counts always include all anomaly types, even when the list is filtered.
++    counts = {item: 0 for item in VALID_TYPES}
++    cur.execute(
++        """
++        SELECT anomaly_type, COUNT(*)
++        FROM anomalies
++        WHERE business_id = %s
++        GROUP BY anomaly_type
++        """,
++        (biz,),
++    )
++    for item, count in cur.fetchall():
++        counts[item] = count
++
++    sql = """
++        SELECT anomaly_id, anomaly_type, severity, metric_date,
++               observed_value, expected_value, evidence, detected_at
++        FROM anomalies
++        WHERE business_id = %s
++    """
++    params = [biz]
++
++    if anomaly_type:
++        sql += " AND anomaly_type = %s"
++        params.append(anomaly_type)
++
++    sql += " ORDER BY detected_at DESC, anomaly_id DESC"
++
++    cur.execute(sql, tuple(params))
++    anomalies = [serialize_anomaly(row) for row in cur.fetchall()]
++
++    return {"counts": counts, "anomalies": anomalies}
++
++
++@router.get("/{anomaly_id}")
++def get_anomaly(
++    anomaly_id: int,
++    conn=Depends(get_conn),
++    biz: uuid.UUID = Depends(current_business_id),
++):
++    biz = str(biz)
++    cur = conn.cursor()
++    cur.execute(
++        """
++        SELECT anomaly_id, anomaly_type, severity, metric_date,
++               observed_value, expected_value, evidence, detected_at
++        FROM anomalies
++        WHERE anomaly_id = %s AND business_id = %s
++        """,
++        (anomaly_id, biz),
++    )
++    row = cur.fetchone()
++
++    if row is None:
++        raise HTTPException(404, "Anomaly not found")
++
++    return serialize_anomaly(row)
++
++
++@router.post("/run")
++def run_anomaly_detection(
++    conn=Depends(get_conn),
++    biz: uuid.UUID = Depends(current_business_id),
++):
++    result = run_detection(conn, str(biz))
++    return {"status": "completed", **result}
+diff --git a/backend/docs/checks/P2-29_manual_check.sql b/backend/docs/checks/P2-29_manual_check.sql
+new file mode 100644
+index 0000000..0d3d902
+--- /dev/null
++++ b/backend/docs/checks/P2-29_manual_check.sql
+@@ -0,0 +1,47 @@
++-- P2-29: Manual anomaly detection verification
++-- Run after applying db/004_create_anomalies.up.sql.
++
++-- 1. Check anomaly counts by business and type.
++SELECT
++    business_id,
++    anomaly_type,
++    COUNT(*) AS anomaly_count
++FROM anomalies
++GROUP BY business_id, anomaly_type
++ORDER BY business_id, anomaly_type;
++
++-- 2. Review the latest detected anomalies.
++SELECT
++    anomaly_id,
++    business_id,
++    anomaly_type,
++    severity,
++    metric_date,
++    observed_value,
++    expected_value,
++    evidence,
++    detected_at
++FROM anomalies
++ORDER BY detected_at DESC
++LIMIT 20;
++
++-- 3. Check that each anomaly belongs to an existing business.
++SELECT a.anomaly_id, a.business_id
++FROM anomalies a
++LEFT JOIN businesses b ON b.business_id = a.business_id
++WHERE b.business_id IS NULL;
++
++-- Expected result for check 3: zero rows.
++
++-- 4. Check for duplicate anomaly keys.
++SELECT
++    business_id,
++    anomaly_type,
++    metric_date,
++    subject_key,
++    COUNT(*) AS duplicate_count
++FROM anomalies
++GROUP BY business_id, anomaly_type, metric_date, subject_key
++HAVING COUNT(*) > 1;
++
++-- Expected result for check 4: zero rows.
+diff --git a/backend/docs/rules/P2-29_anomaly_method.md b/backend/docs/rules/P2-29_anomaly_method.md
+new file mode 100644
+index 0000000..3047945
+--- /dev/null
++++ b/backend/docs/rules/P2-29_anomaly_method.md
+@@ -0,0 +1,40 @@
++# P2-29 Anomaly Detection Method
++
++## 1. Sales Revenue Anomalies
++
++- Metric: daily revenue calculated using SUM(sales.total_amount).
++- Baseline: previous 28 calendar days for the same business.
++- Minimum observations: 14 days.
++- Method: z-score.
++- Formula: z = (observed_revenue - baseline_mean) / baseline_std_dev.
++- Threshold: absolute z-score >= 3.
++- Positive z-score indicates an unusual increase; negative indicates an unusual decrease.
++- Skip detection when baseline standard deviation is zero or fewer than 14 observations exist.
++- The anomaly evidence stores the baseline mean, standard deviation, z-score and daily revenue series.
++
++## 2. Inventory Stock Drop
++
++- Compare consecutive inventory snapshots for the same business and product.
++- Detect a stock drop when both conditions are true:
++  - The decrease is at least 50% of the previous stock quantity.
++  - The absolute decrease is at least 10 units.
++- Ignore unchanged or increased stock.
++- Evidence stores previous quantity, current quantity, previous date and current date.
++
++## 3. Expense Category Anomalies
++
++- Expense detection uses the shared Aqdas function:
++  `expense_flags.flag_categories(conn, business_id, month)`.
++- Store each category flagged as unusual by that function.
++- Do not duplicate or replace Aqdas's expense classification rules.
++- If the shared function is not yet available, expense detection must safely skip and log the unavailable integration.
++
++## 4. Storage and Idempotency
++
++- Every anomaly is scoped to a business.
++- Unique key: business_id, anomaly_type and metric_date.
++- Repeated detection updates the existing record instead of creating duplicates.
++- Evidence is stored as JSONB.
++- API percentage size is calculated as:
++  `(observed_value - expected_value) / expected_value * 100`.
++- If expected_value is zero, percentage size is null.
+diff --git a/backend/tests/test_anomalies.py b/backend/tests/test_anomalies.py
+new file mode 100644
+index 0000000..c0418d4
+--- /dev/null
++++ b/backend/tests/test_anomalies.py
+@@ -0,0 +1,293 @@
++import os
++import uuid
++from datetime import date, timedelta
++
++import psycopg2
++import pytest
++from fastapi.testclient import TestClient
++
++from app import auth as auth_module
++from app.db import get_conn
++from app.main import app
++from app.routes_anomalies import router
++from tests.conftest import TEST_DB, MIGRATIONS, make_token
++
++
++# Register the anomaly router for tests without changing shared main.py.
++if not any(route.path == "/anomalies" for route in app.routes):
++    app.include_router(router)
++
++
++@pytest.fixture(scope="module", autouse=True)
++def anomaly_migration(database):
++    """Apply migration 004 only to the disposable test database."""
++    conn = psycopg2.connect(
++        dbname=TEST_DB,
++        host="127.0.0.1",
++        port=5432,
++        user="postgres",
++        password="postgres",
++    )
++    try:
++        conn.autocommit = True
++        sql = (MIGRATIONS / "004_create_anomalies.up.sql").read_text(
++            encoding="utf-8"
++        )
++        conn.cursor().execute(sql)
++    finally:
++        conn.close()
++
++
++@pytest.fixture
++def client(conn, monkeypatch):
++    """Use the test connection and patch the existing JWT config mismatch."""
++    monkeypatch.setattr(
++        auth_module, "jwt_secret", lambda: os.environ["JWT_SECRET"]
++    )
++    app.dependency_overrides[get_conn] = lambda: conn
++
++    with TestClient(app) as test_client:
++        yield test_client
++
++    app.dependency_overrides.pop(get_conn, None)
++
++
++def create_job_and_product(conn, biz, cost_price=10):
++    cur = conn.cursor()
++
++    cur.execute(
++        """
++        INSERT INTO ingestion_jobs
++            (business_id, upload_type, file_name, file_hash, status)
++        VALUES (%s, 'sales', 'anomaly-test.csv', repeat('a', 64), 'completed')
++        RETURNING job_id
++        """,
++        (biz,),
++    )
++    job_id = cur.fetchone()[0]
++
++    cur.execute(
++        """
++        INSERT INTO products
++            (business_id, job_id, product_key, product_name, cost_price)
++        VALUES (%s, %s, %s, 'Test Product', %s)
++        RETURNING product_id
++        """,
++        (biz, job_id, "P-" + uuid.uuid4().hex[:10], cost_price),
++    )
++    product_id = cur.fetchone()[0]
++    conn.commit()
++
++    return job_id, product_id
++
++
++def add_sales_history(conn, biz, days=14):
++    job_id, product_id = create_job_and_product(conn, biz)
++    start = date(2026, 1, 1)
++    cur = conn.cursor()
++
++    for i in range(days):
++        sale_day = start + timedelta(days=i)
++        cur.execute(
++            """
++            INSERT INTO sales
++                (business_id, job_id, product_id, order_id,
++                 sale_date, quantity, unit_price, total_amount)
++            VALUES (%s, %s, %s, %s, %s, 1, 100, 100)
++            """,
++            (biz, job_id, product_id, "BASE-" + str(i), sale_day),
++        )
++
++    target_day = start + timedelta(days=28)
++    cur.execute(
++        """
++        INSERT INTO sales
++            (business_id, job_id, product_id, order_id,
++             sale_date, quantity, unit_price, total_amount)
++        VALUES (%s, %s, %s, 'SPIKE-ORDER', %s, 10, 100, 1000)
++        """,
++        (biz, job_id, product_id, target_day),
++    )
++    conn.commit()
++
++
++def test_detects_daily_revenue_spike_and_rerun_is_idempotent(conn, biz):
++    from app.anomalies import run_detection
++
++    add_sales_history(conn, biz, days=14)
++
++    first = run_detection(conn, biz)
++    second = run_detection(conn, biz)
++
++    cur = conn.cursor()
++    cur.execute(
++        """
++        SELECT COUNT(*), MAX(observed_value), MAX(expected_value)
++        FROM anomalies
++        WHERE business_id = %s AND anomaly_type = 'sales'
++        """,
++        (biz,),
++    )
++    count, observed, expected = cur.fetchone()
++
++    assert first["sales"] == 1
++    assert second["sales"] == 1
++    assert count == 1
++    assert float(observed) == 1000
++    assert float(expected) > 0
++
++
++def test_does_not_detect_sales_spike_with_less_than_14_baseline_days(conn, biz):
++    from app.anomalies import detect_sales_anomalies
++
++    add_sales_history(conn, biz, days=13)
++
++    assert detect_sales_anomalies(conn, biz) == 0
++
++    cur = conn.cursor()
++    cur.execute(
++        "SELECT COUNT(*) FROM anomalies WHERE business_id = %s",
++        (biz,),
++    )
++    assert cur.fetchone()[0] == 0
++
++
++def test_detects_inventory_drop(conn, biz):
++    from app.anomalies import detect_inventory_anomalies
++
++    job_id, product_id = create_job_and_product(conn, biz)
++    cur = conn.cursor()
++
++    cur.execute(
++        """
++        INSERT INTO inventory
++            (business_id, job_id, product_id, snapshot_date, stock_quantity)
++        VALUES
++            (%s, %s, %s, '2026-02-01', 100),
++            (%s, %s, %s, '2026-02-02', 40)
++        """,
++        (biz, job_id, product_id, biz, job_id, product_id),
++    )
++    conn.commit()
++
++    assert detect_inventory_anomalies(conn, biz) == 1
++
++    cur.execute(
++        """
++        SELECT anomaly_type, observed_value, expected_value, subject_key
++        FROM anomalies
++        WHERE business_id = %s
++        """,
++        (biz,),
++    )
++    row = cur.fetchone()
++
++    assert row[0] == "inventory"
++    assert float(row[1]) == 40
++    assert float(row[2]) == 100
++    assert row[3] == str(product_id)
++
++
++def test_inventory_allows_multiple_products_on_same_date(conn, biz):
++    from app.anomalies import detect_inventory_anomalies
++
++    cur = conn.cursor()
++    job_id, product_one = create_job_and_product(conn, biz)
++    _, product_two = create_job_and_product(conn, biz)
++
++    for product_id in (product_one, product_two):
++        cur.execute(
++            """
++            INSERT INTO inventory
++                (business_id, job_id, product_id, snapshot_date, stock_quantity)
++            VALUES
++                (%s, %s, %s, '2026-02-01', 100),
++                (%s, %s, %s, '2026-02-02', 40)
++            """,
++            (biz, job_id, product_id, biz, job_id, product_id),
++        )
++
++    conn.commit()
++
++    assert detect_inventory_anomalies(conn, biz) == 2
++
++
++def test_list_api_filters_type_but_keeps_all_counts(conn, biz, client):
++    cur = conn.cursor()
++
++    for anomaly_type in ("sales", "inventory", "expense"):
++        cur.execute(
++            """
++            INSERT INTO anomalies
++                (business_id, anomaly_type, severity, metric_date,
++                 observed_value, expected_value, evidence)
++            VALUES (%s, %s, 'warning', '2026-03-01', 100, 50, '{}'::jsonb)
++            """,
++            (biz, anomaly_type),
++        )
++
++    conn.commit()
++    headers = {"Authorization": "Bearer " + make_token(biz)}
++
++    response = client.get("/anomalies?type=sales", headers=headers)
++
++    assert response.status_code == 200
++    body = response.json()
++    assert len(body["anomalies"]) == 1
++    assert body["anomalies"][0]["type"] == "sales"
++    assert body["counts"] == {
++        "sales": 1,
++        "inventory": 1,
++        "expense": 1,
++    }
++
++
++def test_invalid_type_returns_422(client, biz):
++    headers = {"Authorization": "Bearer " + make_token(biz)}
++
++    response = client.get("/anomalies?type=unknown", headers=headers)
++
++    assert response.status_code == 422
++
++
++def test_anomaly_detail_is_hidden_from_another_business(
++    conn, biz, client
++):
++    other_business = uuid.uuid4()
++    cur = conn.cursor()
++
++    cur.execute(
++        """
++        INSERT INTO businesses (business_id, business_name)
++        VALUES (%s, 'Other Test Business')
++        """,
++        (str(other_business),),
++    )
++    cur.execute(
++        """
++        INSERT INTO anomalies
++            (business_id, anomaly_type, severity, metric_date,
++             observed_value, expected_value, evidence)
++        VALUES (%s, 'sales', 'warning', '2026-03-01', 100, 50, '{}'::jsonb)
++        RETURNING anomaly_id
++        """,
++        (str(biz),),
++    )
++    anomaly_id = cur.fetchone()[0]
++    conn.commit()
++
++    headers = {
++        "Authorization": "Bearer " + make_token(other_business)
++    }
++    response = client.get(
++        "/anomalies/" + str(anomaly_id),
++        headers=headers,
++    )
++
++    assert response.status_code == 404
++
++
++def test_anomaly_api_requires_authentication(client):
++    response = client.get("/anomalies")
++
++    assert response.status_code == 401
+diff --git a/db/004_create_anomalies.up.sql b/db/004_create_anomalies.up.sql
+new file mode 100644
+index 0000000..14880a1
+--- /dev/null
++++ b/db/004_create_anomalies.up.sql
+@@ -0,0 +1,33 @@
++-- P2-29: Business-scoped anomaly detection records.
++
++BEGIN;
++
++CREATE TABLE anomalies (
++    anomaly_id BIGINT GENERATED ALWAYS AS IDENTITY NOT NULL,
++    business_id UUID NOT NULL,
++    anomaly_type VARCHAR(20) NOT NULL,
++    severity VARCHAR(20) NOT NULL,
++    metric_date DATE NOT NULL,
++    subject_key VARCHAR(255) NOT NULL DEFAULT '',
++    observed_value NUMERIC(16,2) NOT NULL,
++    expected_value NUMERIC(16,2) NOT NULL,
++    evidence JSONB NOT NULL DEFAULT '{}'::jsonb,
++    detected_at TIMESTAMPTZ NOT NULL DEFAULT now(),
++    CONSTRAINT pk_anomalies PRIMARY KEY (anomaly_id),
++    CONSTRAINT fk_anomalies_business_id
++        FOREIGN KEY (business_id) REFERENCES businesses(business_id),
++    CONSTRAINT uq_anomalies_business_type_date
++        UNIQUE (business_id, anomaly_type, metric_date, subject_key),
++    CONSTRAINT chk_anomalies_type
++        CHECK (anomaly_type IN ('sales', 'inventory', 'expense')),
++    CONSTRAINT chk_anomalies_severity
++        CHECK (severity IN ('warning', 'critical'))
++);
++
++CREATE INDEX idx_anomalies_business_detected
++    ON anomalies (business_id, detected_at DESC);
++
++CREATE INDEX idx_anomalies_business_type
++    ON anomalies (business_id, anomaly_type, detected_at DESC);
++
++COMMIT;
+-- 
+2.43.0
+
+
+From 6e2c962ca9baa5cba9e98228a5dbc1f1d73c49d4 Mon Sep 17 00:00:00 2001
+From: Humna Ahmed <humnaahmed544@gmail.com>
+Date: Wed, 18 Nov 2026 05:41:02 +0000
+Subject: [PATCH 4/4] feat: mount M4 routers (P2-23/24/29), renumber anomalies
+ migration to 005, fix tests for shared JWT helper
+
+---
+ backend/app/main.py                           |  6 +++++
+ backend/tests/conftest.py                     |  1 +
+ backend/tests/test_anomalies.py               | 26 -------------------
+ backend/tests/test_product_ranking.py         |  4 ---
+ backend/tests/test_sales_kpis.py              |  4 ---
+ ...ies.up.sql => 005_create_anomalies.up.sql} |  0
+ 6 files changed, 7 insertions(+), 34 deletions(-)
+ rename db/{004_create_anomalies.up.sql => 005_create_anomalies.up.sql} (100%)
+
+diff --git a/backend/app/main.py b/backend/app/main.py
+index d3b0ddf..b15e443 100644
+--- a/backend/app/main.py
++++ b/backend/app/main.py
+@@ -3,6 +3,9 @@ from fastapi import FastAPI
+ from fastapi.middleware.cors import CORSMiddleware
+ from .routes_auth import router as auth_router
+ from .routes_uploads import router as uploads_router
++from .routes_sales import router as sales_router
++from .routes_products import router as products_router
++from .routes_anomalies import router as anomalies_router
+ 
+ app = FastAPI(title="Scale Up API", version="0.2")          # OpenAPI docs at /docs (FR-API-01)
+ # The Next.js app runs on another port in development; list the allowed origins in CORS_ORIGINS (comma separated).
+@@ -10,3 +13,6 @@ app.add_middleware(CORSMiddleware, allow_origins=[o for o in os.environ.get("COR
+                    allow_methods=["*"], allow_headers=["*"])
+ app.include_router(auth_router)
+ app.include_router(uploads_router)
++app.include_router(sales_router)          # P2-23: /analytics/sales/kpis, /analytics/sales/trend
++app.include_router(products_router)       # P2-24: /analytics/products/ranking
++app.include_router(anomalies_router)      # P2-29: /anomalies
+diff --git a/backend/tests/conftest.py b/backend/tests/conftest.py
+index db6b82d..389800d 100644
+--- a/backend/tests/conftest.py
++++ b/backend/tests/conftest.py
+@@ -19,6 +19,7 @@ UP = [
+     "002_create_data_tables.up.sql",
+     "003_create_indexes.up.sql",
+     "004_constraints.up.sql",
++    "005_create_anomalies.up.sql",
+ ]
+ 
+ @pytest.fixture(scope="session", autouse=True)
+diff --git a/backend/tests/test_anomalies.py b/backend/tests/test_anomalies.py
+index c0418d4..eb509b5 100644
+--- a/backend/tests/test_anomalies.py
++++ b/backend/tests/test_anomalies.py
+@@ -9,35 +9,9 @@ from fastapi.testclient import TestClient
+ from app import auth as auth_module
+ from app.db import get_conn
+ from app.main import app
+-from app.routes_anomalies import router
+ from tests.conftest import TEST_DB, MIGRATIONS, make_token
+ 
+ 
+-# Register the anomaly router for tests without changing shared main.py.
+-if not any(route.path == "/anomalies" for route in app.routes):
+-    app.include_router(router)
+-
+-
+-@pytest.fixture(scope="module", autouse=True)
+-def anomaly_migration(database):
+-    """Apply migration 004 only to the disposable test database."""
+-    conn = psycopg2.connect(
+-        dbname=TEST_DB,
+-        host="127.0.0.1",
+-        port=5432,
+-        user="postgres",
+-        password="postgres",
+-    )
+-    try:
+-        conn.autocommit = True
+-        sql = (MIGRATIONS / "004_create_anomalies.up.sql").read_text(
+-            encoding="utf-8"
+-        )
+-        conn.cursor().execute(sql)
+-    finally:
+-        conn.close()
+-
+-
+ @pytest.fixture
+ def client(conn, monkeypatch):
+     """Use the test connection and patch the existing JWT config mismatch."""
+diff --git a/backend/tests/test_product_ranking.py b/backend/tests/test_product_ranking.py
+index ce6637b..2958f52 100644
+--- a/backend/tests/test_product_ranking.py
++++ b/backend/tests/test_product_ranking.py
+@@ -9,11 +9,7 @@ from psycopg2.extras import register_uuid
+ register_uuid()
+ 
+ from app.main import app
+-from app.routes_products import router as products_router
+-from app import auth as auth_module, config
+ 
+-auth_module.jwt_secret = lambda: config.JWT_SECRET
+-app.include_router(products_router)
+ 
+ from tests.conftest import make_token
+ from tests.helpers import new_job
+diff --git a/backend/tests/test_sales_kpis.py b/backend/tests/test_sales_kpis.py
+index 235dafd..abfe4fd 100644
+--- a/backend/tests/test_sales_kpis.py
++++ b/backend/tests/test_sales_kpis.py
+@@ -7,11 +7,7 @@ from psycopg2.extras import register_uuid
+ register_uuid()
+ 
+ from app.main import app
+-from app.routes_sales import router as sales_router
+-from app import auth as auth_module, config
+-auth_module.jwt_secret = lambda: config.JWT_SECRET
+ 
+-app.include_router(sales_router)
+ from tests.conftest import make_token
+ from tests.helpers import new_job
+ 
+diff --git a/db/004_create_anomalies.up.sql b/db/005_create_anomalies.up.sql
+similarity index 100%
+rename from db/004_create_anomalies.up.sql
+rename to db/005_create_anomalies.up.sql
+-- 
+2.43.0
+

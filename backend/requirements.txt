@@ -3,8 +3,16 @@ uvicorn>=0.29
 pydantic>=2.5
 psycopg2-binary>=2.9
 python-multipart>=0.0.9
+python-dotenv
 pyjwt>=2.8
 tzdata>=2024.1
+vaderSentiment==3.3.2
+pgvector==0.4.1
+sentence-transformers==5.1.0
 # tests
 pytest>=8
 httpx>=0.27
+
+# P2-39 agent
+langgraph>=0.2,<2
+langchain-ollama>=0.2,<2

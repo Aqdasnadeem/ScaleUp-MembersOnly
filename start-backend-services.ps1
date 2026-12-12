@@ -1,0 +1,11 @@
+$env:PGHOST = 'localhost'
+$env:PGPORT = '5432'
+$env:PGUSER = 'postgres'
+$env:PGPASSWORD = Read-Host 'postgres password (to start backend API + worker for the live check)'
+$env:PGDATABASE = 'scaleup_dev'
+$env:JWT_SECRET = 'local-dev-m4-report-check-secret-value-not-used-elsewhere'
+$env:CORS_ORIGINS = 'http://localhost:3000'
+Set-Location 'D:\ScaleUp-Project\backend'
+Start-Process powershell -ArgumentList '-NoExit', '-Command', 'py -m uvicorn app.main:app --reload'
+Write-Host '--- API starting in a separate window; starting worker here ---'
+py -m app.worker

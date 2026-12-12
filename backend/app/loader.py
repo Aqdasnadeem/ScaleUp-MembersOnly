@@ -4,6 +4,10 @@ never overwritten, so a retry or a re-upload cannot add rows twice. The caller o
 import csv
 import io
 
+from psycopg2.extras import execute_values
+
+from .embeddings import EMBEDDING_DIMENSION, PERSIST_BATCH_SIZE, embed_texts, vector_literal
+
 TABLE = {"sales": "sales", "inventory": "inventory", "expenses": "expenses", "feedback": "feedback"}
 
 def _copy(cur, ddl, rows, name="stg"):
@@ -69,12 +73,54 @@ def bulk_load(cur, biz, job, kind, rows):
         cur.execute("""insert into expenses(business_id,job_id,expense_date,category,amount,description,row_hash)
             select %s::uuid,%s::uuid,d,cat,a,nullif(descr,''),h from stg order by h on conflict (business_id,row_hash) do nothing""", (biz, job))
         return cur.rowcount
-    _copy(cur, "create temp table stg(d date, txt text, rt int, rid text, pn text, h text) on commit drop",
-          [(r["d"], r["txt"], "" if r["rt"] is None else r["rt"], r["rid"] or "", r["pn"] or "", r["hash"]) for r in rows])
-    cur.execute("""insert into feedback(business_id,job_id,product_id,feedback_date,review_text,rating,review_id,row_hash)
+    _copy(cur, "create temp table stg(d date, txt text, rt int, rid text, pn text, h text, sentiment_label text, topic_label text) on commit drop",
+          [(r["d"], r["txt"], "" if r["rt"] is None else r["rt"], r["rid"] or "", r["pn"] or "", r["hash"], r["sentiment_label"], r["topic_label"]) for r in rows])
+    cur.execute("""insert into feedback(business_id,job_id,product_id,feedback_date,review_text,rating,review_id,row_hash,sentiment_label,topic_label)
         select %s::uuid,%s::uuid,
           (select p.product_id from products p where p.business_id=%s and (p.product_key=s.pn or p.product_name=s.pn) order by (p.product_key=s.pn) desc, p.product_id limit 1),
-          s.d,s.txt,s.rt,nullif(s.rid,''),s.h from stg s order by s.h on conflict (business_id,row_hash) do nothing""", (biz, job, biz))
+          s.d,s.txt,s.rt,nullif(s.rid,''),s.h,s.sentiment_label,s.topic_label from stg s order by s.h on conflict (business_id,row_hash) do nothing""", (biz, job, biz))
+
+    # P2-33: embed and persist only this job's rows that still need it (a separate cursor, same
+    # transaction/connection as `cur`, so `cur.rowcount` above is never touched and a failure here
+    # rolls back the feedback insert too, same as before this hook existed).
+    embed_cur = cur.connection.cursor()
+    embed_cur.execute(
+        "select feedback_id, review_text from feedback where job_id = %s and embedding is null",
+        (job,),
+    )
+    pending = embed_cur.fetchall()
+    if pending:
+        for offset in range(0, len(pending), PERSIST_BATCH_SIZE):
+            batch = pending[offset : offset + PERSIST_BATCH_SIZE]
+            vectors = embed_texts([review_text for _, review_text in batch])
+            if len(vectors) != len(batch):
+                raise RuntimeError("embedding model returned an unexpected vector count")
+            for index, vector in enumerate(vectors):
+                if len(vector) != EMBEDDING_DIMENSION:
+                    raise RuntimeError(
+                        "embedding %d has dimension %d; expected %d"
+                        % (offset + index, len(vector), EMBEDDING_DIMENSION)
+                    )
+            updates = [
+                (feedback_id, vector_literal(vector))
+                for (feedback_id, _), vector in zip(batch, vectors)
+            ]
+            execute_values(
+                embed_cur,
+                """UPDATE feedback AS feedback_row
+                   SET embedding = incoming.embedding
+                   FROM (VALUES %s) AS incoming(feedback_id, embedding)
+                   WHERE feedback_row.feedback_id = incoming.feedback_id
+                     AND feedback_row.embedding IS NULL""",
+                updates,
+                template="(%s, %s::vector)",
+                page_size=len(updates),
+            )
+            if embed_cur.rowcount != len(batch):
+                raise RuntimeError(
+                    "persisted embeddings for %d of %d feedback rows in the batch"
+                    % (embed_cur.rowcount, len(batch))
+                )
     return cur.rowcount
 
 def remove_job_rows(cur, biz, kind, old_job):
