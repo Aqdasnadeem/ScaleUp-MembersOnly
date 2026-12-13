@@ -6,6 +6,7 @@ from .routes_uploads import router as uploads_router
 from .routes_inventory_alerts import router as inventory_alerts_router
 from .routes_inventory_history import router as inventory_history_router
 from .routes_feedback_topics import router as feedback_topics_router
+from .routes_expenses import router as expenses_router
 
 app = FastAPI(title="Scale Up API", version="0.2")          # OpenAPI docs at /docs (FR-API-01)
 # The Next.js app runs on another port in development; list the allowed origins in CORS_ORIGINS (comma separated).
@@ -16,3 +17,4 @@ app.include_router(uploads_router)
 app.include_router(inventory_alerts_router)   # P2-25: /analytics/inventory/alerts, /products
 app.include_router(inventory_history_router)  # P2-26: /analytics/inventory/products/{id}/history
 app.include_router(feedback_topics_router)  # P2-32
+app.include_router(expenses_router)  # P2-27/P2-28: /expenses
