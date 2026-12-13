@@ -4,6 +4,7 @@ from datetime import date
 from typing import Literal
 
 from fastapi import HTTPException
+from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..routes_sales import sales_kpis, revenue_trend
@@ -205,3 +206,34 @@ def get_product_stock_history(
             }
         ],
     }
+
+
+def _make_langgraph_tool(func, args_schema, conn, business_id):
+    def run(**kwargs):
+        return func(conn, business_id, args_schema(**kwargs))
+
+    return StructuredTool.from_function(
+        func=run,
+        name=func.__name__,
+        description=func.__doc__,
+        args_schema=args_schema,
+    )
+
+
+def make_langgraph_tools(conn, business_id):
+    """Return these tools as LangGraph-usable StructuredTools.
+
+    conn and business_id are bound here from the trusted caller; they are
+    not part of any tool's LLM-facing argument schema.
+    """
+    return [
+        _make_langgraph_tool(get_sales_kpis, SalesKpisInput, conn, business_id),
+        _make_langgraph_tool(get_revenue_trend, RevenueTrendInput, conn, business_id),
+        _make_langgraph_tool(get_top_products, TopProductsInput, conn, business_id),
+        _make_langgraph_tool(
+            get_inventory_alerts, InventoryAlertsInput, conn, business_id
+        ),
+        _make_langgraph_tool(
+            get_product_stock_history, ProductStockHistoryInput, conn, business_id
+        ),
+    ]

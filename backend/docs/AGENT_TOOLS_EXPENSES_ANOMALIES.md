@@ -86,21 +86,30 @@ Evidence identifies the source table and the relevant entity/date range:
 
 ## LangGraph integration status and limitations
 
-- There is **no working LangGraph agent in this project yet**: no
-  `langgraph`/`langchain` dependency in `backend/requirements.txt`, no agent
-  graph, endpoint, provider or API-key configuration (SRS FR-AGENT-01 names
+- Genuine LangGraph tool integration **is implemented**: each module exposes
+  `make_langgraph_tools(conn, business_id) -> list[StructuredTool]`
+  (`langchain_core.tools.StructuredTool`, usable directly by LangGraph
+  `ToolNode`/graphs), with the input models above as LLM-facing
+  `args_schema`s and the plain-function docstrings as tool descriptions.
+  `conn` and the trusted `business_id` are captured by the factory; they are
+  not tool arguments. Dependencies are pinned in `backend/requirements.txt`:
+  `langgraph==1.3.3`, `langchain-core==1.9.4` (verified installable/importable
+  on Python 3.14). `backend/tests/test_agent_tools_langgraph.py` verifies
+  registration, invocation, a compiled `StateGraph`+`ToolNode` run, invalid
+  arguments, `business_id` injection rejection, and P2-36 parity.
+- There is still **no complete conversational LangGraph agent in this
+  project**: no agent graph/endpoint, LLM provider, model or API-key
+  configuration, step limit, or conversation state (SRS FR-AGENT-01 names
   LangGraph/Gemini orchestration as M6 scope; provider/model config is
-  unspecified). P2-37 therefore does not invent one.
-- Integration boundary: the future agent wiring (FR-AGENT-01) should wrap
-  each function as a structured tool whose LLM-facing schema is the input
-  model here, injecting `conn` and the JWT-verified `business_id` from the
-  trusted request context — never from model output. The
+  unspecified). That wiring is separate future scope; P2-37 does not invent
+  it. When it is built, it should pass the tools from
+  `make_langgraph_tools(...)` (with `conn`/JWT-verified `business_id` from
+  the trusted request context) to its graph/`ToolNode`. The
   `{"data", "evidence"}` result maps directly onto the SRS
   answer/steps/evidence requirement.
-- Limitations until that wiring exists: no step limit, conversation state,
-  LLM provider, or tool-registration registry (P2-36 also has none;
-  `agent_tools/__init__.py` is empty). Tools are independently unit-testable
-  as plain functions.
+- Error behaviour inside a graph: `ToolNode` (langgraph-prebuilt 1.1.x)
+  propagates the tools' `ValueError`s (e.g. "Anomaly not found") rather than
+  converting them to error `ToolMessage`s; verified by test.
 
 ## Tests
 
@@ -121,6 +130,6 @@ Neon database):
 ```powershell
 $env:PGHOST="127.0.0.1"; $env:PGPORT="5432"; $env:PGUSER="postgres"; $env:PGPASSWORD="postgres"
 $env:EXPENSE_RUPEE_THRESHOLD="1000"
-python -m pytest tests/test_agent_tools_expenses_anomalies.py -q
+python -m pytest tests/test_agent_tools_expenses_anomalies.py tests/test_agent_tools_langgraph.py -q
 python -m pytest tests/test_agent_tools_sales_inventory.py tests/test_expense_analytics.py tests/test_anomalies.py -q
 ```

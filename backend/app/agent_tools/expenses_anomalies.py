@@ -5,10 +5,13 @@ Follows the P2-36 sales/inventory wrapper convention: plain callables taking
 business_id always comes from the trusted caller (verified JWT context via
 current_business_id), never from the agent-facing input model.
 
-LangGraph boundary: no LangGraph/chat agent exists in this project yet
-(no langgraph/langchain dependency, provider, or agent code). These functions
-are independently testable and can later be wrapped as structured tools by
-agent wiring that supplies conn and the trusted business_id. See
+LangGraph compatibility: make_langgraph_tools(conn, business_id) wraps each
+function above as a langchain_core StructuredTool (usable directly by
+LangGraph ToolNode/graphs). conn and business_id are captured by the factory
+from trusted caller context; the LLM-facing tool schemas contain only the
+input-model fields, never business_id. No complete conversational agent,
+LLM provider, or model configuration exists in this project (FR-AGENT-01
+agent wiring is separate scope). See
 backend/docs/AGENT_TOOLS_EXPENSES_ANOMALIES.md.
 """
 
@@ -17,6 +20,7 @@ from datetime import date
 from typing import Literal
 
 from fastapi import HTTPException
+from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..expense_flags import flag_categories
@@ -197,3 +201,38 @@ def get_anomaly_detail(conn, business_id, args: AnomalyDetailInput) -> dict:
             }
         ],
     }
+
+
+def _make_langgraph_tool(func, args_schema, conn, business_id):
+    def run(**kwargs):
+        return func(conn, business_id, args_schema(**kwargs))
+
+    return StructuredTool.from_function(
+        func=run,
+        name=func.__name__,
+        description=func.__doc__,
+        args_schema=args_schema,
+    )
+
+
+def make_langgraph_tools(conn, business_id):
+    """Return these tools as LangGraph-usable StructuredTools.
+
+    conn and business_id are bound here from the trusted caller; they are
+    not part of any tool's LLM-facing argument schema.
+    """
+    return [
+        _make_langgraph_tool(
+            get_expense_category_summary, ExpenseCategorySummaryInput, conn, business_id
+        ),
+        _make_langgraph_tool(
+            get_unusual_expense_increases, UnusualExpenseIncreasesInput, conn, business_id
+        ),
+        _make_langgraph_tool(
+            get_expense_category_entries, ExpenseCategoryEntriesInput, conn, business_id
+        ),
+        _make_langgraph_tool(get_anomalies, AnomalyListInput, conn, business_id),
+        _make_langgraph_tool(
+            get_anomaly_detail, AnomalyDetailInput, conn, business_id
+        ),
+    ]
