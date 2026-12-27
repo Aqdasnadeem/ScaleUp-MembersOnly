@@ -13,6 +13,7 @@ import {
 import { getInventoryHistory } from "@/lib/api";
 import { formatDate } from "@/lib/date";
 import type { InventoryHistoryResponse } from "@/lib/inventory";
+import Skeleton from "@/components/Skeleton";
 
 export default function InventoryHistoryChart({ productId, dateFormat }: { productId: string; dateFormat?: string }) {
   const [history, setHistory] = useState<InventoryHistoryResponse | null>(null);
@@ -45,7 +46,7 @@ export default function InventoryHistoryChart({ productId, dateFormat }: { produ
       {error ? (
         <p className="mt-5 rounded-xl border border-[#E8A6A6] p-4 text-sm" role="alert">Unable to load inventory history: {error}</p>
       ) : !history ? (
-        <p className="mt-5 text-sm" role="status">Loading inventory history…</p>
+        <Skeleton className="mt-5 h-80 w-full bg-[#354261]" />
       ) : chartData.length === 0 ? (
         <p className="mt-5 text-sm">No inventory snapshots found for this product.</p>
       ) : (

@@ -12,6 +12,7 @@ export interface ProductRankingResponse {
   end_date: string;
   previous_start_date: string;
   previous_end_date: string;
+  products_without_cost: number;
   products: ProductPerformance[];
 }
 
@@ -33,6 +34,7 @@ export function parseProductRanking(value: unknown): ProductRankingResponse {
     typeof value.end_date !== "string" ||
     typeof value.previous_start_date !== "string" ||
     typeof value.previous_end_date !== "string" ||
+    !isNumber(value.products_without_cost) ||
     !Array.isArray(value.products)
   ) {
     throw new Error("The server returned an invalid product ranking response.");
@@ -63,6 +65,7 @@ export function parseProductRanking(value: unknown): ProductRankingResponse {
     end_date: value.end_date,
     previous_start_date: value.previous_start_date,
     previous_end_date: value.previous_end_date,
+    products_without_cost: value.products_without_cost,
     products,
   };
 }

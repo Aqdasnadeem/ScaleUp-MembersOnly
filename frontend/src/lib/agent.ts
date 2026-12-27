@@ -1,3 +1,6 @@
+// Types the Ask page renders, plus the adapter from the FastAPI POST /agent/ask response.
+// The backend response shape is NOT changed; everything is mapped here.
+
 export interface AgentStep {
   tool: string;
   input: Record<string, unknown>;
@@ -20,36 +23,96 @@ export interface AgentSession {
   created_at: string;
 }
 
+export type AgentStatus = "completed" | "max_steps" | "failed";
+
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function parseAgentSession(value: unknown): AgentSession {
-  if (!record(value) || typeof value.id !== "string" || typeof value.question !== "string"
-    || typeof value.answer !== "string" || typeof value.created_at !== "string"
-    || !Array.isArray(value.steps) || !Array.isArray(value.evidence)) {
-    throw new Error("The assistant returned an invalid response.");
-  }
-  const steps = value.steps.map((step: unknown) => {
-    if (!record(step) || typeof step.tool !== "string" || !record(step.input)
-      || typeof step.evidence_id !== "string") {
-      throw new Error("The assistant returned invalid agent steps.");
-    }
-    return { tool: step.tool, input: step.input, evidence_id: step.evidence_id };
+// Used for both POST /agent/ask (steps) and GET /agent/history (tool_calls): the backend saves the same objects.
+function mapSteps(raw: unknown[]): AgentStep[] {
+  return raw.map((step: unknown, index: number) => {
+    if (!record(step) || typeof step.tool !== "string") throw new Error("The assistant returned invalid agent steps.");
+    const n = typeof step.step === "number" ? step.step : index + 1;
+    const ids = Array.isArray(step.evidence_ids) ? step.evidence_ids.filter((id: unknown): id is string => typeof id === "string") : [];
+    return { tool: step.tool, input: record(step.input) ? step.input : {}, evidence_id: ids.length ? ids.join(", ") : `step-${n}` };
   });
-  const evidence = value.evidence.map((item: unknown) => {
-    if (!record(item) || typeof item.id !== "string" || typeof item.label !== "string"
-      || typeof item.source !== "string" || !record(item.data)) {
-      throw new Error("The assistant returned invalid evidence.");
-    }
-    return { id: item.id, label: item.label, source: item.source, data: item.data };
-  });
-  return { id: value.id, question: value.question, answer: value.answer, created_at: value.created_at, steps, evidence };
 }
 
-export function parseAgentHistory(value: unknown): AgentSession[] {
-  if (!record(value) || !Array.isArray(value.items)) {
-    throw new Error("The assistant returned invalid history.");
+function mapEvidence(raw: unknown[]): AgentEvidence[] {
+  return raw.map((item: unknown) => {
+    if (!record(item) || typeof item.id !== "string" || typeof item.source !== "string") {
+      throw new Error("The assistant returned invalid evidence.");
+    }
+    return {
+      id: item.id,
+      label: typeof item.text === "string" ? item.text : item.id,
+      source: item.source,
+      data: item,
+    };
+  });
+}
+
+/**
+ * Backend  ->  UI
+ *   answer                    -> answer
+ *   steps[].tool              -> steps[].tool
+ *   steps[].input             -> steps[].input
+ *   steps[].evidence_ids[]    -> steps[].evidence_id  joined with ", " ("step-<n>" if the step has none)
+ *   steps[].result            -> not shown (UI has no field for it)
+ *   evidence[].id             -> evidence[].id
+ *   evidence[].text ?? id     -> evidence[].label
+ *   evidence[].source         -> evidence[].source
+ *   evidence[] (whole object) -> evidence[].data
+ *   status "failed"           -> throws, so the page shows its polite error message
+ *   status "max_steps"        -> kept; the backend's answer text already says it stopped early
+ *   (no backend field)        -> id and created_at are made on the client
+ */
+export function adaptAskResponse(question: string, body: unknown): AgentSession {
+  if (!record(body) || typeof body.answer !== "string" || !Array.isArray(body.steps)
+    || !Array.isArray(body.evidence) || typeof body.status !== "string") {
+    throw new Error("The assistant returned an invalid response.");
   }
-  return value.items.map(parseAgentSession);
+  if (body.status === "failed") throw new Error("The assistant could not answer this question.");
+
+  return {
+    id: `ask-${Date.now()}`,
+    question,
+    answer: body.answer,
+    steps: mapSteps(body.steps),
+    evidence: mapEvidence(body.evidence),
+    created_at: new Date().toISOString(),
+  };
+}
+
+/**
+ * GET /agent/history  ->  UI
+ *   items[].run_id      -> id
+ *   items[].tool_calls  -> steps (same mapper as /agent/ask)
+ *   items[].evidence    -> evidence (same mapper as /agent/ask)
+ *   question, answer, created_at unchanged
+ * POST /agent/history accepts any JSON from a client, so one malformed run is left out instead of breaking the list.
+ */
+export function adaptHistoryResponse(body: unknown): AgentSession[] {
+  if (!record(body) || !Array.isArray(body.items)) throw new Error("The assistant returned invalid history.");
+  const sessions: AgentSession[] = [];
+  for (const item of body.items) {
+    if (!record(item) || typeof item.run_id !== "string" || typeof item.question !== "string"
+      || typeof item.answer !== "string" || typeof item.created_at !== "string"
+      || !Array.isArray(item.tool_calls) || !Array.isArray(item.evidence)) continue;
+    try {
+      sessions.push({
+        id: item.run_id,
+        question: item.question,
+        answer: item.answer,
+        steps: mapSteps(item.tool_calls),
+        evidence: mapEvidence(item.evidence),
+        created_at: item.created_at,
+      });
+    } catch {
+      continue;
+    }
+  }
+  if (body.items.length > 0 && sessions.length === 0) throw new Error("The assistant returned invalid history.");
+  return sessions;
 }

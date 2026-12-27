@@ -1,5 +1,5 @@
-import { NoDataYet } from "@/components/PlaceholderPages";
+import { PlannedFeature } from "@/components/PlaceholderPages";
 
 export default function Page() {
-  return <NoDataYet title="Evidence" />;
+  return <PlannedFeature title="Evidence" />;
 }

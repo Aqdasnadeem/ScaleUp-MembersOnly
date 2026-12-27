@@ -6,6 +6,7 @@ import { getInventoryAlerts } from "@/lib/api";
 import { formatDate } from "@/lib/date";
 import { useBusiness } from "@/hooks/useBusiness";
 import type { InventoryAlertsResponse } from "@/lib/inventory";
+import Skeleton from "@/components/Skeleton";
 
 export default function LowStockAlerts() {
   const { business } = useBusiness();
@@ -39,7 +40,9 @@ export default function LowStockAlerts() {
         {error ? (
           <p className="mt-5 rounded-xl border border-[#E8A6A6] p-4 text-sm" role="alert">Unable to load inventory alerts: {error}</p>
         ) : !data ? (
-          <p className="mt-5 text-sm" role="status">Loading inventory alerts…</p>
+          <div className="mt-5 space-y-2.5" role="status" aria-label="Loading inventory alerts">
+            {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-12 w-full bg-[#354261]" />)}
+          </div>
         ) : !data.has_inventory ? (
           <p className="mt-5 text-sm">No inventory snapshots found. Upload inventory data to see stock alerts.</p>
         ) : data.alerts.length === 0 ? (

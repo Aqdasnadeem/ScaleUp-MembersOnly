@@ -35,7 +35,7 @@ export default function DemoDashboardShell({ children }: { children: React.React
           type="button"
           aria-label="Close navigation menu"
           onClick={() => setIsMobileMenuOpen(false)}
-          className="fixed inset-0 z-40 bg-[#131A2B]/55 lg:hidden"
+          className="fixed inset-x-0 bottom-0 top-16 z-40 bg-[#131A2B]/55 lg:hidden"
         />
       )}
       <Sidebar
