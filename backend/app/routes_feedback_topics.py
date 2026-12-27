@@ -8,10 +8,13 @@ from .auth import current_business_id
 from .routes_uploads import get_conn
 from .topics import TOPIC_LABELS, UNCLASSIFIED_LABEL
 
+from .api_docs import api
+from .api_examples.routes_feedback_topics import TOPIC_COUNTS_EXAMPLE, TOPIC_ROWS_EXAMPLE
+
 router = APIRouter(prefix="/analytics/feedback", tags=["feedback analytics"])
 
 
-@router.get("/topics")
+@router.get("/topics", **api("Review counts per topic", TOPIC_COUNTS_EXAMPLE))
 def feedback_topic_counts(
     business_id: uuid.UUID = Depends(current_business_id),
     conn=Depends(get_conn),
@@ -42,7 +45,7 @@ def feedback_topic_counts(
     return {"topics": topics}
 
 
-@router.get("/topics/{topic_label}")
+@router.get("/topics/{topic_label}", **api("All reviews of one topic", TOPIC_ROWS_EXAMPLE, errors=(401, 403, 404)))
 def feedback_rows_by_topic(
     topic_label: str,
     business_id: uuid.UUID = Depends(current_business_id),

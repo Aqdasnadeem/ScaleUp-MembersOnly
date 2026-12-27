@@ -10,6 +10,9 @@ from .billing import effective_plan
 from .routes_uploads import get_conn
 from .security import hash_password, verify_password
 
+from .api_docs import api
+from .api_examples.routes_auth import LOGIN_EXAMPLE, ME_EXAMPLE, SIGNUP_EXAMPLE
+
 router = APIRouter(prefix="/auth", tags=["auth"])
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 BAD_LOGIN = "Incorrect email or password"
@@ -49,7 +52,7 @@ def _token_reply(user_id, business_id, name, role="business_user"):
         "role": role,
     }
 
-@router.post("/signup", status_code=201)
+@router.post("/signup", status_code=201, **api("Create a business account", SIGNUP_EXAMPLE, description='Creates a business and its first user and returns a bearer token. Public.', status=201, errors=(409,)))
 def signup(body: SignupIn, conn=Depends(get_conn)):
     cur = conn.cursor()
     try:
@@ -64,7 +67,7 @@ def signup(body: SignupIn, conn=Depends(get_conn)):
         raise HTTPException(409, "this email is already registered")          # FR-AUTH-01: duplicate email rejected
     return _token_reply(uid, biz, body.business_name)
 
-@router.post("/login")
+@router.post("/login", **api("Sign in", LOGIN_EXAMPLE, description='Returns a bearer token for an email and password. Public.', errors=(401, 403)))
 def login(body: Credentials, conn=Depends(get_conn)):
     # LEFT JOIN: a super_admin row has business_id = NULL, so there is no businesses row to join to.
     cur = conn.cursor()
@@ -81,7 +84,7 @@ def login(body: Credentials, conn=Depends(get_conn)):
         raise HTTPException(403, "This business account is suspended.")
     return _token_reply(row[0], row[1], row[5], row[3])
 
-@router.get("/me")
+@router.get("/me", **api("Current business profile", ME_EXAMPLE, description='The signed-in business: name, currency, date format and plan.'))
 def me(business=Depends(current_business_id), conn=Depends(get_conn)):
     cur = conn.cursor()
     cur.execute("select business_name, currency, date_format, plan, plan_expires_at from businesses where business_id=%s", (business,))

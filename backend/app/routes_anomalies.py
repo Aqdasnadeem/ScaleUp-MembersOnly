@@ -8,6 +8,9 @@ from .auth import current_business_id
 from .routes_uploads import get_conn
 from .anomalies import run_detection
 
+from .api_docs import api
+from .api_examples.routes_anomalies import ANOMALIES_EXAMPLE, ANOMALY_ONE_EXAMPLE, ANOMALY_RUN_EXAMPLE
+
 router = APIRouter(prefix="/anomalies", tags=["anomalies"])
 
 VALID_TYPES = ("sales", "inventory", "expense")
@@ -36,7 +39,7 @@ def serialize_anomaly(row):
     }
 
 
-@router.get("")
+@router.get("", **api("Detected anomalies", ANOMALIES_EXAMPLE, description='All anomalies of the business, newest first. `type` filters the list; counts always cover every type.'))
 def list_anomalies(
     anomaly_type: str | None = Query(default=None, alias="type"),
     conn=Depends(get_conn),
@@ -82,7 +85,7 @@ def list_anomalies(
     return {"counts": counts, "anomalies": anomalies}
 
 
-@router.get("/{anomaly_id}")
+@router.get("/{anomaly_id}", **api("One anomaly", ANOMALY_ONE_EXAMPLE, description='One anomaly with its supporting evidence.', errors=(401, 403, 404)))
 def get_anomaly(
     anomaly_id: int,
     conn=Depends(get_conn),
@@ -107,7 +110,7 @@ def get_anomaly(
     return serialize_anomaly(row)
 
 
-@router.post("/run")
+@router.post("/run", **api("Run anomaly detection", ANOMALY_RUN_EXAMPLE, description='Runs the sales, inventory and expense detectors and stores what they find.'))
 def run_anomaly_detection(
     conn=Depends(get_conn),
     biz: uuid.UUID = Depends(current_business_id),

@@ -1,0 +1,3 @@
+"""Response examples shown in /docs for app/routes_expenses.py (P2-41)."""
+CATEGORY_SUMMARY_EXAMPLE = {'month': '2026-10', 'previous_month': '2026-09', 'items': [{'category': 'electricity', 'total_amount': 113668.0, 'previous_month_total': 23586.0, 'percentage_change': 381.93, 'unusual_increase': True, 'anomaly_status': 'flagged', 'anomaly_score': 381.93, 'anomaly_explanation': '...'}]}
+CATEGORY_ENTRIES_EXAMPLE = {'month': '2026-10', 'category': 'rent', 'items': [{'expense_id': 7, 'expense_date': '2026-10-05', 'category': 'Rent', 'amount': 82644.0, 'description': 'Shop rent'}], 'limit': 100, 'offset': 0}

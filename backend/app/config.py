@@ -40,3 +40,16 @@ PLAN_LIMITS = {
     "free": {"uploads_per_month": 5, "max_rows_per_file": 10_000, "questions_per_day": 20},
     "pro": {"uploads_per_month": 100, "max_rows_per_file": 200_000, "questions_per_day": 500},
 }
+
+# P2-35: agent. Max tool-calling steps per question (override with AGENT_MAX_STEPS; always kept between 1 and 10).
+AGENT_MAX_STEPS_MIN, AGENT_MAX_STEPS_MAX, AGENT_MAX_STEPS_DEFAULT = 1, 10, 5
+
+def clamp_agent_max_steps(value) -> int:
+    try:
+        return max(AGENT_MAX_STEPS_MIN, min(AGENT_MAX_STEPS_MAX, int(value)))
+    except (TypeError, ValueError):
+        return AGENT_MAX_STEPS_DEFAULT
+
+AGENT_MAX_STEPS = clamp_agent_max_steps(os.environ.get("AGENT_MAX_STEPS", AGENT_MAX_STEPS_DEFAULT))
+AGENT_GEMINI_MODEL = os.environ.get("AGENT_GEMINI_MODEL", "gemini-3.5-flash-lite")
+AGENT_GEMINI_TIMEOUT_SECONDS = float(os.environ.get("AGENT_GEMINI_TIMEOUT_SECONDS", "30"))

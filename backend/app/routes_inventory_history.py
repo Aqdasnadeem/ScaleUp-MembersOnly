@@ -6,10 +6,13 @@ from fastapi import APIRouter, Depends, HTTPException, Path
 from .auth import current_business_id
 from .routes_uploads import get_conn
 
+from .api_docs import api
+from .api_examples.routes_inventory_history import STOCK_HISTORY_EXAMPLE
+
 router = APIRouter(prefix="/analytics/inventory", tags=["inventory analytics"])
 
 
-@router.get("/products/{product_id}/history")
+@router.get("/products/{product_id}/history", **api("Stock history of one product", STOCK_HISTORY_EXAMPLE, errors=(401, 403, 404)))
 def inventory_history(
     product_id: int = Path(..., ge=1, le=9223372036854775807),
     business_id: uuid.UUID = Depends(current_business_id),

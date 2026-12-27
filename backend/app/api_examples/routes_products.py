@@ -1,0 +1,2 @@
+"""Response examples shown in /docs for app/routes_products.py (P2-41)."""
+RANKING_EXAMPLE = {'from': '2026-10-01', 'to': '2026-10-31', 'previous_range': {'from': '2026-08-31', 'to': '2026-09-30'}, 'sort': 'revenue', 'limit': 10, 'products_without_cost': 0, 'data': [{'product_id': 12, 'product_key': 'STA-05', 'product_name': 'Stapler', 'category': 'stationery', 'revenue': 65395.0, 'units': 41, 'margin': 12000.0, 'margin_pct': 18.35, 'previous_revenue': 40000.0, 'previous_units': 25, 'revenue_change_pct': 63.49}]}

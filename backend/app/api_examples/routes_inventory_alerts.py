@@ -1,0 +1,4 @@
+"""Response examples shown in /docs for app/routes_inventory_alerts.py (P2-41)."""
+STOCK_ALERTS_EXAMPLE = {'threshold': 10, 'has_inventory': True, 'alerts': [{'product_id': 12, 'product_key': 'GRO-06', 'product_name': 'Red lentils 1kg', 'category': 'grocery', 'stock_quantity': 4, 'snapshot_date': '2026-10-31', 'threshold': 10, 'status': 'low_stock'}]}
+STOCK_PRODUCTS_EXAMPLE = {'products': [{'product_id': 12, 'product_key': 'GRO-06', 'product_name': 'Red lentils 1kg', 'category': 'grocery', 'stock_quantity': 4, 'snapshot_date': '2026-10-31', 'threshold': 10, 'status': 'low_stock'}]}
+STOCK_PRODUCT_EXAMPLE = {'product_id': 12, 'product_key': 'GRO-06', 'product_name': 'Red lentils 1kg', 'category': 'grocery', 'stock_quantity': 4, 'snapshot_date': '2026-10-31', 'threshold': 10, 'status': 'low_stock'}

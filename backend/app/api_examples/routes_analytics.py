@@ -1,0 +1,5 @@
+"""Response examples shown in /docs for app/routes_analytics.py (P2-41)."""
+EXPENSE_TOTALS_EXAMPLE = {'month': '2026-10', 'previous_month': '2026-09', 'categories': [{'category': 'rent', 'total': 82644.0, 'previous_total': 87349.0, 'change_percent': -5.39}]}
+EXPENSE_LINES_EXAMPLE = {'month': '2026-10', 'category': 'rent', 'entries': [{'expense_id': 7, 'date': '2026-10-05', 'amount': 82644.0, 'description': 'Shop rent'}]}
+SALES_OVERVIEW_EXAMPLE = {'start_date': '2026-10-01', 'end_date': '2026-10-31', 'interval': 'daily', 'metrics': {'gross_revenue': 481135.0, 'orders': 292, 'average_order_value': 1647.72}, 'trend': [{'period': '2026-10-01', 'gross_revenue': 15000.0, 'orders': 9}]}
+PRODUCT_COMPARISON_EXAMPLE = {'start_date': '2026-10-01', 'end_date': '2026-10-31', 'previous_start_date': '2026-08-31', 'previous_end_date': '2026-09-30', 'products': [{'product_id': 12, 'product_key': 'GRO-06', 'product_name': 'Red lentils 1kg', 'gross_revenue': 45240.0, 'previous_gross_revenue': 39000.0, 'margin_percent': 18.5}]}

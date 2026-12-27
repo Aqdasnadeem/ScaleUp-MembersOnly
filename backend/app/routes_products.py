@@ -10,6 +10,9 @@ from .auth import current_business_id
 from .routes_uploads import get_conn
 
 
+from .api_docs import api
+from .api_examples.routes_products import RANKING_EXAMPLE
+
 router = APIRouter(
     prefix="/analytics/products",
     tags=["product analytics"]
@@ -45,7 +48,7 @@ def resolve_range(conn, business_id, date_from, date_to):
     return resolved_from, resolved_to
 
 
-@router.get("/ranking")
+@router.get("/ranking", **api("Product ranking", RANKING_EXAMPLE, description='Top products by revenue or margin, compared with the previous period of the same length.'))
 def product_ranking(
     date_from: dt.date = Query(default=None, alias="from"),
     date_to: dt.date = Query(default=None, alias="to"),

@@ -14,6 +14,9 @@ from .auth import _conn, require_super_admin
 from .billing import effective_plan
 from .security import hash_password
 
+from .api_docs import api
+from .api_examples.routes_admin import BUSINESSES_EXAMPLE, BUSINESS_DELETE_EXAMPLE, BUSINESS_EDIT_EXAMPLE, BUSINESS_NEW_EXAMPLE, BUSINESS_ONE_EXAMPLE, BUSINESS_PLAN_EXAMPLE, JOBS_EXAMPLE, OVERVIEW_EXAMPLE, USERS_EXAMPLE, USER_DELETE_EXAMPLE, USER_EDIT_EXAMPLE, USER_NEW_EXAMPLE
+
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -37,7 +40,7 @@ def _active_super_admin_count(conn) -> int:
 
 # ---------------------------------------------------------------- overview --
 
-@router.get("/overview")
+@router.get("/overview", **api("Platform overview", OVERVIEW_EXAMPLE, description='Super admin only: counts of businesses, users and import jobs.', errors=(401, 403)))
 def overview(admin_id: uuid.UUID = Depends(require_super_admin), conn=Depends(_conn)):
     cur = conn.cursor()
     cur.execute("SELECT status, COUNT(*) FROM businesses GROUP BY status")
@@ -114,7 +117,7 @@ def _business_row(row):
     }
 
 
-@router.get("/businesses")
+@router.get("/businesses", **api("List businesses", BUSINESSES_EXAMPLE, description='Super admin only: search and page through businesses.', errors=(401, 403)))
 def list_businesses(
     q: str = Query(default="", max_length=255),
     limit: int = Query(default=20, ge=1, le=100),
@@ -133,7 +136,7 @@ def list_businesses(
     return {"total": total, "limit": limit, "offset": offset, "items": [_business_row(r) for r in cur.fetchall()]}
 
 
-@router.get("/businesses/{business_id}")
+@router.get("/businesses/{business_id}", **api("One business", BUSINESS_ONE_EXAMPLE, description='Super admin only.', errors=(401, 403, 404)))
 def get_business(
     business_id: uuid.UUID,
     admin_id: uuid.UUID = Depends(require_super_admin),
@@ -151,7 +154,7 @@ def get_business(
     return _business_row(row)
 
 
-@router.post("/businesses", status_code=201)
+@router.post("/businesses", status_code=201, **api("Create a business", BUSINESS_NEW_EXAMPLE, description='Super admin only.', status=201, errors=(401, 403)))
 def create_business(
     body: BusinessCreate,
     admin_id: uuid.UUID = Depends(require_super_admin),
@@ -169,7 +172,7 @@ def create_business(
     return _business_row(row)
 
 
-@router.patch("/businesses/{business_id}")
+@router.patch("/businesses/{business_id}", **api("Rename or suspend a business", BUSINESS_EDIT_EXAMPLE, description='Super admin only: change the name or status.', errors=(401, 403, 404)))
 def update_business(
     body: BusinessUpdate,
     business_id: uuid.UUID = Path(...),
@@ -195,7 +198,7 @@ def update_business(
     return _business_row(row)
 
 
-@router.delete("/businesses/{business_id}", status_code=200)
+@router.delete("/businesses/{business_id}", status_code=200, **api("Suspend a business (soft delete)", BUSINESS_DELETE_EXAMPLE, errors=(401, 403, 404)))
 def delete_business(
     business_id: uuid.UUID,
     admin_id: uuid.UUID = Depends(require_super_admin),
@@ -218,7 +221,7 @@ def delete_business(
     return _business_row(row)
 
 
-@router.patch("/businesses/{business_id}/plan")
+@router.patch("/businesses/{business_id}/plan", **api("Set a business's plan", BUSINESS_PLAN_EXAMPLE, description='Super admin only.', errors=(401, 403, 404)))
 def update_plan(
     body: PlanUpdate,
     business_id: uuid.UUID = Path(...),
@@ -283,7 +286,7 @@ def _user_row(row):
     }
 
 
-@router.get("/users")
+@router.get("/users", **api("List users", USERS_EXAMPLE, description='Super admin only.', errors=(401, 403)))
 def list_users(
     business_id: uuid.UUID | None = Query(default=None),
     limit: int = Query(default=20, ge=1, le=100),
@@ -311,7 +314,7 @@ def list_users(
     return {"total": total, "limit": limit, "offset": offset, "items": [_user_row(r) for r in cur.fetchall()]}
 
 
-@router.post("/users", status_code=201)
+@router.post("/users", status_code=201, **api("Create a user", USER_NEW_EXAMPLE, description='Super admin only: add a user to a business.', status=201, errors=(401, 403, 404, 409)))
 def create_user(
     body: AdminUserCreate,
     admin_id: uuid.UUID = Depends(require_super_admin),
@@ -336,7 +339,7 @@ def create_user(
     return _user_row(row)
 
 
-@router.patch("/users/{user_id}")
+@router.patch("/users/{user_id}", **api("Update a user", USER_EDIT_EXAMPLE, description='Super admin only: change email, password or active flag.', errors=(400, 401, 403, 404, 409)))
 def update_user(
     body: AdminUserUpdate,
     user_id: uuid.UUID = Path(...),
@@ -386,7 +389,7 @@ def update_user(
     return _user_row(row)
 
 
-@router.delete("/users/{user_id}", status_code=200)
+@router.delete("/users/{user_id}", status_code=200, **api("Deactivate a user (soft delete)", USER_DELETE_EXAMPLE, errors=(400, 401, 403, 404)))
 def delete_user(
     user_id: uuid.UUID,
     admin_id: uuid.UUID = Depends(require_super_admin),
@@ -418,7 +421,7 @@ def delete_user(
 
 # -------------------------------------------------------------------- jobs --
 
-@router.get("/jobs")
+@router.get("/jobs", **api("Recent import jobs", JOBS_EXAMPLE, description='Super admin only: the latest jobs of all businesses.', errors=(401, 403)))
 def recent_jobs(
     limit: int = Query(default=50, ge=1, le=200),
     admin_id: uuid.UUID = Depends(require_super_admin),

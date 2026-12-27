@@ -14,6 +14,9 @@ from . import config
 from .auth import current_business_id
 from .db import pool_connect, pool_release
 
+from .api_docs import api
+from .api_examples.billing import CHECKOUT_EXAMPLE, PLAN_EXAMPLE
+
 router = APIRouter(prefix="/billing", tags=["billing"])
 
 PLAN_PRICE_PKR = {"pro": Decimal("2500.00")}        # demo price; no real currency conversion or tax
@@ -94,7 +97,7 @@ class MockProvider(PaymentProvider):
 PROVIDER: PaymentProvider = MockProvider()
 
 
-@router.get("/me")
+@router.get("/me", **api("Plan, limits and usage", PLAN_EXAMPLE, description="The business's plan, its limits and this month's uploads."))
 def billing_me(business_id: uuid.UUID = Depends(current_business_id), conn=Depends(_conn)):
     cursor = conn.cursor()
     stored_plan, plan_expires_at = _business_plan(cursor, business_id)
@@ -108,7 +111,7 @@ def billing_me(business_id: uuid.UUID = Depends(current_business_id), conn=Depen
     }
 
 
-@router.post("/checkout")
+@router.post("/checkout", **api("Upgrade to Pro (mock payment)", CHECKOUT_EXAMPLE))
 def checkout(business_id: uuid.UUID = Depends(current_business_id), conn=Depends(_conn)):
     """Mock payment only: always succeeds, sets plan='pro' for 30 days. If already pro and not
     expired, the 30 days extend from the current expiry rather than restarting from now."""

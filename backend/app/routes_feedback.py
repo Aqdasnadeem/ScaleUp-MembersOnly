@@ -10,10 +10,13 @@ from fastapi import APIRouter, Depends, Query
 from .auth import current_business_id
 from .routes_uploads import get_conn
 
+from .api_docs import api
+from .api_examples.routes_feedback import FEEDBACK_SUMMARY_EXAMPLE, FEEDBACK_TOPIC_EXAMPLE
+
 router = APIRouter(prefix="/analytics/feedback", tags=["analytics"])
 
 
-@router.get("/summary")
+@router.get("/summary", **api("Sentiment and topic summary", FEEDBACK_SUMMARY_EXAMPLE))
 def feedback_summary(business_id: uuid.UUID = Depends(current_business_id), conn=Depends(get_conn)):
     """Sentiment split and topic counts, both from the stored columns. A review counts under
     at most one topic (topic_label is a single value, not a list)."""
@@ -48,7 +51,7 @@ def feedback_summary(business_id: uuid.UUID = Depends(current_business_id), conn
     }
 
 
-@router.get("/topic/{topic}")
+@router.get("/topic/{topic}", **api("Reviews of one topic (paged)", FEEDBACK_TOPIC_EXAMPLE))
 def feedback_by_topic(
     topic: str,
     limit: int = Query(100, ge=1, le=500),

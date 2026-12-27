@@ -19,6 +19,9 @@ from .billing import enforce_upload_limit
 from .db import pool_connect, pool_release
 from .mapping import FIELDS, REQUIRED, TEMPLATES, check_mapping, suggest_mapping
 
+from .api_docs import api
+from .api_examples.routes_uploads import PREVIEW_EXAMPLE, TEMPLATE_EXAMPLE, UPLOADS_EXAMPLE, UPLOAD_EXAMPLE, UPLOAD_JOB_EXAMPLE
+
 router = APIRouter(prefix="/uploads", tags=["uploads"])
 
 def get_conn():
@@ -54,7 +57,7 @@ def _saved_mapping(conn, biz, kind):
     r = cur.fetchone()
     return r[0] if r else None
 
-@router.post("/preview")
+@router.post("/preview", **api("Preview a CSV before upload", PREVIEW_EXAMPLE, description="Returns the file's columns and the suggested or saved column mapping. Saves nothing.", errors=(401, 403, 413, 415)))
 async def preview(file: UploadFile = File(...), upload_type: str = Form(...), biz: uuid.UUID = Depends(current_business_id), conn=Depends(get_conn)):
     raw = await _read_checked(file, upload_type)
     header = _head(raw)
@@ -66,7 +69,7 @@ async def preview(file: UploadFile = File(...), upload_type: str = Form(...), bi
             "saved_mapping": merged if valid else None, "fields": FIELDS[upload_type], "required": REQUIRED[upload_type],
             "needs_snapshot_date": upload_type == "inventory"}
 
-@router.post("", status_code=202, dependencies=[Depends(enforce_upload_limit)])
+@router.post("", status_code=202, dependencies=[Depends(enforce_upload_limit)], **api("Upload a CSV file", UPLOAD_EXAMPLE, description='Saves the file and queues an import job. A file that was already loaded gives 409 (or 200 with on_duplicate=skip).', status=202, errors=(401, 402, 403, 409, 413, 415, 501)))
 async def create_upload(file: UploadFile = File(...), upload_type: str = Form(...), mapping: Optional[str] = Form(None),
                         snapshot_date: Optional[dt.date] = Form(None), on_duplicate: Optional[str] = Form(None),
                         biz: uuid.UUID = Depends(current_business_id), conn=Depends(get_conn)):
@@ -109,7 +112,7 @@ async def create_upload(file: UploadFile = File(...), upload_type: str = Form(..
     conn.commit()
     return {"job_id": str(job), "status": "pending"}
 
-@router.get("")
+@router.get("", **api("Upload history", UPLOADS_EXAMPLE))
 def list_uploads(limit: int = Query(50, ge=1, le=200), biz: uuid.UUID = Depends(current_business_id), conn=Depends(get_conn)):
     """Upload history (FR-UP-04): this business's jobs, newest first. The bad-row report is not included (use GET /uploads/{id})."""
     cur = conn.cursor()
@@ -125,7 +128,7 @@ def list_uploads(limit: int = Query(50, ge=1, le=200), biz: uuid.UUID = Depends(
         items.append(d)
     return {"items": items}
 
-@router.get("/template/{upload_type}")
+@router.get("/template/{upload_type}", **api("Download a CSV template", TEMPLATE_EXAMPLE, errors=(401, 403, 404), media='text/csv'))
 def template(upload_type: str, biz: uuid.UUID = Depends(current_business_id)):
     """FR-UP-06: a header-only CSV the user can fill in. Needs a login like every other endpoint (FR-API-02)."""
     if upload_type not in TEMPLATES:
@@ -133,7 +136,7 @@ def template(upload_type: str, biz: uuid.UUID = Depends(current_business_id)):
     return Response(",".join(TEMPLATES[upload_type]) + "\n", media_type="text/csv",
                     headers={"Content-Disposition": 'attachment; filename="scaleup_%s_template.csv"' % upload_type})
 
-@router.get("/{job_id}")
+@router.get("/{job_id}", **api("Status of one upload", UPLOAD_JOB_EXAMPLE, description='Counts, message and bad-row report of one import job.', errors=(401, 403, 404)))
 def get_upload(job_id: uuid.UUID, biz: uuid.UUID = Depends(current_business_id), conn=Depends(get_conn)):
     cur = conn.cursor()
     cur.execute("""select job_id, upload_type, file_name, status, total_rows, loaded_rows, rejected_rows, skipped_rows, returned_rows, message, error_report, created_at, completed_at

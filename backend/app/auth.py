@@ -80,3 +80,18 @@ def require_super_admin(authorization: str = Header(default=""), conn=Depends(_c
     if row is None or not row[0]:
         raise HTTPException(401, "invalid token")
     return user_id
+
+def current_user_id(authorization: str = Header(default="")) -> uuid.UUID:
+    """Return the authenticated user's UUID from the signed JWT."""
+    if not authorization.lower().startswith("bearer "):
+        raise HTTPException(401, "missing token")
+
+    try:
+        claims = jwt.decode(
+            authorization[7:],
+            jwt_secret(),
+            algorithms=["HS256"],
+        )
+        return uuid.UUID(claims["sub"])
+    except (jwt.PyJWTError, KeyError, ValueError):
+        raise HTTPException(401, "invalid token")

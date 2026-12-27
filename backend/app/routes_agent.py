@@ -1,85 +1,119 @@
-"""Authenticated agent questions and user-scoped history."""
+"""P2-35: POST /agent/ask. The business comes ONLY from the token (auth.current_business_id); extra body fields
+such as business_id are ignored. Order of checks: auth (401) -> body validation (422) -> GEMINI_API_KEY (503) -> run."""
 import logging
 import uuid
+from typing import Any, List, Literal, Optional
 
-import httpx
-import jwt
-import ollama
-import psycopg2.extras
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
-from pydantic import BaseModel, Field, field_validator
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.encoders import jsonable_encoder
+from pydantic import BaseModel, ConfigDict, Field
 
-from . import config
-from .agent import AgentFailure, run_agent
+from .agent.gemini import GeminiModel, gemini_api_key
+from .agent.graph import run_agent
+from .auth import current_business_id, current_user_id
+from .routes_agent_history import AgentRunCreate, save_agent_run
 from .routes_uploads import get_conn
 
-logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/agent", tags=["agent"])
+logger = logging.getLogger("app.agent")
 
 
-class Question(BaseModel):
-    question: str = Field(min_length=1, max_length=2000)
+class AskRequest(BaseModel):
+    question: str = Field(..., min_length=1, max_length=1000, description="The question, 1 to 1000 characters.")
 
-    @field_validator("question")
-    @classmethod
-    def nonempty(cls, value: str) -> str:
-        value = value.strip()
-        if not value:
-            raise ValueError("Enter a question.")
-        return value
+    model_config = ConfigDict(json_schema_extra={"example": {"question": "What do customers say about delivery?"}})
 
 
-def identity(authorization: str = Header(default="")) -> tuple[uuid.UUID, uuid.UUID]:
-    if not authorization.lower().startswith("bearer "):
-        raise HTTPException(401, "missing token")
+class AgentStep(BaseModel):
+    step: int = Field(description="1-based step number (one tool call).")
+    tool: str
+    input: dict = Field(description="Tool arguments (replaced by {'truncated': ...} when longer than 500 characters).")
+    result: str = Field(description="Short summary of the tool result (at most about 200 characters).")
+    duration_ms: int = 0
+    evidence_ids: List[str] = Field(default_factory=list, description="Ids of the evidence items this step returned.")
+
+
+class AgentEvidence(BaseModel):
+    model_config = ConfigDict(extra="allow")                  # tools add their own detail fields (text, values, ...)
+    id: str = Field(description="Stable evidence id.")
+    source: str
+    tool: Optional[str] = None
+    step: Optional[int] = None
+
+
+class AskResponse(BaseModel):
+    answer: str
+    steps: List[AgentStep]
+    evidence: List[AgentEvidence]
+    status: Literal["completed", "max_steps", "failed"]
+
+    model_config = ConfigDict(json_schema_extra={"example": {
+        "answer": "Customers mention late delivery (feedback:101).",
+        "steps": [{"step": 1, "tool": "search_relevant_feedback", "input": {"query": "delivery"},
+                   "result": "{\"query\": \"delivery\", \"evidence\": [...]}", "duration_ms": 1,
+                   "evidence_ids": ["feedback:101"]}],
+        "evidence": [{"id": "feedback:101", "source": "feedback", "tool": "search_relevant_feedback", "step": 1,
+                      "text": "rating 2: Delivery was late."}],
+        "status": "completed",
+    }})
+
+
+def get_agent_model():
+    """Returns the model, or None when GEMINI_API_KEY is not set. It must NOT raise here: a dependency error is sent
+    before FastAPI reports body-validation errors, so a missing key would hide the 422 for a bad question.
+    The 503 is raised inside the endpoint, after the request has been validated."""
+    key = gemini_api_key()
+    return GeminiModel(key) if key else None
+
+
+def business_currency(conn, business_id):
+    """The signed-in business's currency, or None. business_id is the one from the token."""
+    cur = conn.cursor()
+    cur.execute("select currency from businesses where business_id = %s", (business_id,))
+    row = cur.fetchone()
+    return row[0] if row else None
+
+
+def _save_history(conn, business_id, user_id, question, response):
+    """P2-40: keep the run for this user's history. A failed run has no answer of its own and is not kept. History must
+    never cost the user the answer, so any problem is only logged, by exception class name (no question, no data)."""
+    if response["status"] == "failed" or not (response["answer"] or "").strip():
+        return
     try:
-        claims = jwt.decode(authorization[7:], config.jwt_secret(), algorithms=["HS256"])
-        if claims.get("role", "business_user") != "business_user":
-            raise HTTPException(403, "business user access required")
-        return uuid.UUID(claims["business_id"]), uuid.UUID(claims["sub"])
-    except (jwt.PyJWTError, KeyError, ValueError, TypeError):
-        raise HTTPException(401, "invalid token")
+        run = AgentRunCreate(question=question, answer=response["answer"],
+                             tool_calls=jsonable_encoder(response["steps"]),
+                             evidence=jsonable_encoder(response["evidence"]))
+        save_agent_run(run, user_id=user_id, business_id=business_id, conn=conn)
+    except Exception as exc:
+        logger.warning("agent history save failed business_id=%s error=%s", business_id, type(exc).__name__)
+        try:
+            conn.rollback()
+        except Exception:
+            pass
 
 
-def verify_user(conn, owner: tuple[uuid.UUID, uuid.UUID]) -> None:
-    cursor = conn.cursor()
-    cursor.execute("SELECT 1 FROM users u JOIN businesses b USING (business_id) WHERE u.business_id = %s AND u.user_id = %s AND u.role = 'business_user' AND u.is_active AND b.status = 'active'", owner)
-    if cursor.fetchone() is None:
-        raise HTTPException(401, "invalid token")
-
-
-@router.post("/questions")
-def ask(body: Question, owner=Depends(identity), conn=Depends(get_conn)):
-    verify_user(conn, owner)
-    try:
-        result = run_agent(body.question, owner[0], conn)
-    except (AgentFailure, httpx.HTTPError, ollama.ResponseError, ValueError) as exc:
-        logger.warning("Agent request failed: %s", type(exc).__name__)
-        raise HTTPException(503, "The assistant could not complete your question. Please try again.") from exc
-    cursor = conn.cursor()
-    cursor.execute(
-        """INSERT INTO agent_history (business_id, user_id, question, answer, steps, evidence)
-           VALUES (%s, %s, %s, %s, %s, %s) RETURNING id, created_at""",
-        (*owner, body.question, result["answer"], psycopg2.extras.Json(result["steps"]),
-         psycopg2.extras.Json(result["evidence"])),
-    )
-    item_id, created_at = cursor.fetchone()
-    conn.commit()
-    return {"id": str(item_id), "question": body.question, **result, "created_at": created_at.isoformat()}
-
-
-@router.get("/history")
-def history(limit: int = Query(50, ge=1, le=100), owner=Depends(identity), conn=Depends(get_conn)):
-    verify_user(conn, owner)
-    cursor = conn.cursor()
-    cursor.execute(
-        """SELECT id, question, answer, steps, evidence, created_at FROM agent_history
-           WHERE business_id = %s AND user_id = %s
-           ORDER BY created_at DESC, id DESC LIMIT %s""",
-        (*owner, limit),
-    )
-    return {"items": [
-        {"id": str(row[0]), "question": row[1], "answer": row[2],
-         "steps": row[3], "evidence": row[4], "created_at": row[5].isoformat()}
-        for row in cursor.fetchall()
-    ]}
+@router.post(
+    "/ask",
+    response_model=AskResponse,
+    summary="Ask the business assistant a question",
+    description=(
+        "Runs the agent for the signed-in business (the business comes from the bearer token, never from the body). "
+        "The agent picks tools, runs them and answers from their evidence. `steps` is the log of tool calls and "
+        "`evidence` lists the records used. `status` is `completed`, `max_steps` (the step limit was reached; the "
+        "answer summarises the evidence found so far) or `failed` (the model could not be used; the answer is a "
+        "polite message). Errors: 401 no/invalid token, 422 invalid question, 503 agent not configured."
+    ),
+    responses={401: {"description": "Missing or invalid token"}, 503: {"description": "agent not configured"}},
+)
+def ask(
+    request: AskRequest,
+    business_id: uuid.UUID = Depends(current_business_id),
+    user_id: uuid.UUID = Depends(current_user_id),
+    conn=Depends(get_conn),
+    model=Depends(get_agent_model),
+):
+    if model is None:
+        raise HTTPException(503, "agent not configured")
+    response = run_agent(model, conn, business_id, request.question, currency=business_currency(conn, business_id))
+    _save_history(conn, business_id, user_id, request.question, response)
+    return response

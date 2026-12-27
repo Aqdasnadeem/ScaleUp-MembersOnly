@@ -8,6 +8,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from .auth import current_business_id
 from .routes_uploads import get_conn
 
+from .api_docs import api
+from .api_examples.routes_analytics import EXPENSE_LINES_EXAMPLE, EXPENSE_TOTALS_EXAMPLE, PRODUCT_COMPARISON_EXAMPLE, SALES_OVERVIEW_EXAMPLE
+
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
 
@@ -23,7 +26,7 @@ def _expense_month_bounds(month: str) -> tuple[dt.date, dt.date, dt.date]:
     return previous, start, next_month
 
 
-@router.get("/expenses")
+@router.get("/expenses", **api("Expense totals by category", EXPENSE_TOTALS_EXAMPLE))
 def expense_categories(
     month: str = Query(..., description="Calendar month in YYYY-MM format."),
     business_id: uuid.UUID = Depends(current_business_id),
@@ -54,7 +57,7 @@ def expense_categories(
     return {"month": month, "previous_month": previous.isoformat()[:7], "categories": categories}
 
 
-@router.get("/expenses/entries")
+@router.get("/expenses/entries", **api("Expense records of one category", EXPENSE_LINES_EXAMPLE))
 def expense_entries(
     month: str = Query(..., description="Calendar month in YYYY-MM format."),
     category: str = Query(..., min_length=1, max_length=100),
@@ -82,7 +85,7 @@ def expense_entries(
     }
 
 
-@router.get("/sales")
+@router.get("/sales", **api("Sales metrics and trend", SALES_OVERVIEW_EXAMPLE))
 def sales_analytics(
     start_date: dt.date = Query(..., description="Inclusive start date (YYYY-MM-DD)."),
     end_date: dt.date = Query(..., description="Inclusive end date (YYYY-MM-DD)."),
@@ -137,7 +140,7 @@ def sales_analytics(
     }
 
 
-@router.get("/products")
+@router.get("/products", **api("Product revenue and margin", PRODUCT_COMPARISON_EXAMPLE))
 def product_analytics(
     start_date: dt.date = Query(..., description="Inclusive start date (YYYY-MM-DD)."),
     end_date: dt.date = Query(..., description="Inclusive end date (YYYY-MM-DD)."),

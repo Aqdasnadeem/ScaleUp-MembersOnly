@@ -6,6 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException, Path
 from .auth import current_business_id
 from .routes_uploads import get_conn
 
+from .api_docs import api
+from .api_examples.routes_inventory_alerts import STOCK_ALERTS_EXAMPLE, STOCK_PRODUCTS_EXAMPLE, STOCK_PRODUCT_EXAMPLE
+
 router = APIRouter(prefix="/analytics/inventory", tags=["inventory analytics"])
 
 
@@ -46,7 +49,7 @@ _LATEST_INVENTORY = """SELECT DISTINCT ON (p.product_id) p.product_id, p.product
                        ORDER BY p.product_id, i.snapshot_date DESC, i.inventory_id DESC"""
 
 
-@router.get("/alerts")
+@router.get("/alerts", **api("Stock alerts", STOCK_ALERTS_EXAMPLE))
 def inventory_alerts(
     business_id: uuid.UUID = Depends(current_business_id),
     conn=Depends(get_conn),
@@ -71,7 +74,7 @@ def inventory_alerts(
     }
 
 
-@router.get("/products")
+@router.get("/products", **api("Latest stock per product", STOCK_PRODUCTS_EXAMPLE))
 def inventory_products(
     business_id: uuid.UUID = Depends(current_business_id),
     conn=Depends(get_conn),
@@ -86,7 +89,7 @@ def inventory_products(
     return {"products": [_inventory_product(row, threshold) for row in cursor.fetchall()]}
 
 
-@router.get("/products/{product_id}")
+@router.get("/products/{product_id}", **api("Latest stock of one product", STOCK_PRODUCT_EXAMPLE, errors=(401, 403, 404)))
 def inventory_product(
     product_id: int = Path(..., ge=1, le=9223372036854775807),
     business_id: uuid.UUID = Depends(current_business_id),

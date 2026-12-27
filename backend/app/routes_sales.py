@@ -12,6 +12,9 @@ from .auth import current_business_id
 from .routes_uploads import get_conn
 
 
+from .api_docs import api
+from .api_examples.routes_sales import SALES_KPIS_EXAMPLE, SALES_TREND_EXAMPLE
+
 router = APIRouter(prefix="/analytics/sales", tags=["sales analytics"])
 
 MONEY_DECIMAL_PLACES = 2  # All monetary responses use two decimal places.
@@ -57,7 +60,7 @@ def _validate_range(date_from, date_to):
         )
 
 
-@router.get("/kpis")
+@router.get("/kpis", **api("Sales KPIs", SALES_KPIS_EXAMPLE, description='Revenue, orders, units and average order value. Without from/to the whole sales history is used.'))
 def sales_kpis(
     date_from: Optional[dt.date] = Query(None, alias="from"),
     date_to: Optional[dt.date] = Query(None, alias="to"),
@@ -106,7 +109,7 @@ def sales_kpis(
     }
 
 
-@router.get("/trend")
+@router.get("/trend", **api("Revenue trend", SALES_TREND_EXAMPLE, description='Revenue per day or month, with zero for periods without sales.'))
 def revenue_trend(
     date_from: Optional[dt.date] = Query(None, alias="from"),
     date_to: Optional[dt.date] = Query(None, alias="to"),

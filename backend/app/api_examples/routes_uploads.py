@@ -1,0 +1,6 @@
+"""Response examples shown in /docs for app/routes_uploads.py (P2-41)."""
+PREVIEW_EXAMPLE = {'columns': ['Date', 'Category', 'Amount'], 'suggested_mapping': {'date': 'Date', 'category': 'Category', 'amount': 'Amount'}, 'saved_mapping': None, 'fields': ['date', 'category', 'amount', 'description'], 'required': ['date', 'category', 'amount'], 'needs_snapshot_date': False}
+UPLOAD_EXAMPLE = {'job_id': '5c1e9a70-1234-4d8b-9f00-2a6b7c8d9e0f', 'status': 'pending'}
+UPLOADS_EXAMPLE = {'items': [{'job_id': '5c1e9a70-1234-4d8b-9f00-2a6b7c8d9e0f', 'upload_type': 'sales', 'file_name': 'sales.csv', 'status': 'completed', 'total_rows': 100, 'loaded_rows': 98, 'rejected_rows': 2, 'skipped_rows': 0, 'returned_rows': 0, 'message': '', 'created_at': '2026-10-31T12:00:00+00:00', 'completed_at': '2026-10-31T12:00:00+00:00'}]}
+TEMPLATE_EXAMPLE = 'date,category,amount,description\n'
+UPLOAD_JOB_EXAMPLE = {'job_id': '5c1e9a70-1234-4d8b-9f00-2a6b7c8d9e0f', 'upload_type': 'sales', 'file_name': 'sales.csv', 'status': 'completed', 'total_rows': 100, 'loaded_rows': 98, 'rejected_rows': 2, 'skipped_rows': 0, 'returned_rows': 0, 'message': '', 'created_at': '2026-10-31T12:00:00+00:00', 'completed_at': '2026-10-31T12:00:00+00:00', 'error_report': None}

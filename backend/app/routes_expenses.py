@@ -9,6 +9,9 @@ from .auth import current_business_id
 from .routes_uploads import get_conn
 from .expense_flags import category_entries, category_summary
 
+from .api_docs import api
+from .api_examples.routes_expenses import CATEGORY_ENTRIES_EXAMPLE, CATEGORY_SUMMARY_EXAMPLE
+
 router = APIRouter(prefix="/expenses", tags=["expenses"])
 _MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
@@ -22,7 +25,7 @@ def _parse_month(value: str) -> dt.date:
         raise HTTPException(422, "month must be a valid calendar month")
 
 
-@router.get("/categories")
+@router.get("/categories", **api("Expenses by category with unusual increases", CATEGORY_SUMMARY_EXAMPLE))
 def expenses_by_category(
     month: str = Query(..., description="Calendar month in YYYY-MM format"),
     biz: uuid.UUID = Depends(current_business_id),
@@ -32,7 +35,7 @@ def expenses_by_category(
     return category_summary(conn, biz, _parse_month(month))
 
 
-@router.get("/categories/{category}/entries")
+@router.get("/categories/{category}/entries", **api("Expense entries of one category", CATEGORY_ENTRIES_EXAMPLE))
 def expense_category_entries(
     category: str,
     month: str = Query(..., description="Calendar month in YYYY-MM format"),
