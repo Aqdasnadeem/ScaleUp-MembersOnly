@@ -32,6 +32,8 @@ Code: `app/cleaning.py` (cell rules) and `app/transform.py` (merge inside the fi
 
 **Return shares, in plain words:** the job message shows the share of rows (return lines divided by all lines in the file) and the share of value (value of the returns divided by the value of the valid sales lines plus the returns). Bad rows are not in the value share. Revenue shown is gross, not net: returns are not subtracted.
 
+**Cancelled invoices:** the business removes cancelled invoices from the file BEFORE uploading it. The app does not detect or count cancellations. A cancellation left in the file as a negative-quantity line is counted as a return (C11).
+
 **Currency:** the currency column (`businesses.currency`, default PKR) is stored only. No conversion is done. When cleaning amounts, the prefixes or suffixes `Rs` (also `Rs.`), `PKR`, `USD`, `$`, `£`, `€` are removed (case-insensitive), along with thousand commas; brackets mean negative.
 
 Revenue is always `SUM(total_amount)`, never quantity x price (BR-20).
