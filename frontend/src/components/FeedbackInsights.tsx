@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import {
   FeedbackApiError,
   getFeedbackByTopic,
@@ -147,9 +146,6 @@ export default function FeedbackInsights() {
           <h1 className="text-2xl font-bold text-[#1B2540] sm:text-3xl">Feedback insights</h1>
           <p className="mt-1 text-sm text-[#46516A]">Explore customer sentiment and the topics behind their feedback.</p>
         </div>
-        <Link href="/upload" className="inline-flex min-h-11 items-center rounded-xl bg-[#1B2540] px-5 py-3 text-sm font-bold text-[#F7F3EC] hover:bg-[#293655] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#72571F]">
-          Upload feedback
-        </Link>
       </header>
 
       {error ? (
@@ -168,11 +164,8 @@ export default function FeedbackInsights() {
         <div className="rounded-2xl border border-dashed border-[#8290A8] bg-white p-8 text-center">
           <h2 className="text-lg font-bold text-[#1B2540]">No feedback yet</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-[#46516A]">
-            Upload a customer feedback CSV to see how customers feel and what they talk about.
+            Customer sentiment and topics will appear here once your data includes reviews.
           </p>
-          <Link href="/upload" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-[#1B2540] px-5 py-3 text-sm font-bold text-[#F7F3EC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#72571F]">
-            Upload feedback
-          </Link>
         </div>
       ) : (
         <>
@@ -206,7 +199,7 @@ export default function FeedbackInsights() {
               <p className="mt-1 text-sm text-[#D8DCE6]">Select a topic to see its feedback.</p>
               {summary.topics.length === 0 ? (
                 <p className="mt-5 rounded-xl border border-dashed border-[#8290A8] p-5 text-sm">
-                  No topics were found in your feedback yet.
+                  No topics found in your feedback.
                 </p>
               ) : (
                 <ul className="mt-5 space-y-2">
@@ -238,7 +231,7 @@ export default function FeedbackInsights() {
               </h2>
               {!selected ? (
                 <p className="mt-5 rounded-xl border border-dashed border-[#8290A8] p-5 text-sm">
-                  Select a topic to view the reviews that mention it.
+                  Select a topic to see its reviews.
                 </p>
               ) : rowsLoading && !rows ? (
                 <p role="status" className="mt-5 text-sm text-[#D8DCE6]">Loading feedback...</p>

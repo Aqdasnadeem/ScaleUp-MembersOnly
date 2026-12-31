@@ -40,7 +40,7 @@ export default function InventoryProductDetails({ productId }: { productId: stri
             <div><dt className="text-sm text-[#D8DCE6]">Stock status</dt><dd className="mt-1 font-bold">{product.status === "stockout" ? "Stockout" : product.status === "low_stock" ? "Low stock" : "In stock"}</dd></div>
             <div><dt className="text-sm text-[#D8DCE6]">Current stock</dt><dd className="mt-1 font-bold">{product.stock_quantity} units</dd></div>
             <div><dt className="text-sm text-[#D8DCE6]">Low-stock threshold</dt><dd className="mt-1 font-bold">{product.threshold} units</dd></div>
-            <div><dt className="text-sm text-[#D8DCE6]">Latest snapshot</dt><dd className="mt-1 font-bold">{formatDate(product.snapshot_date, business?.date_format)}</dd></div>
+            <div><dt className="text-sm text-[#D8DCE6]">Stock recorded</dt><dd className="mt-1 font-bold">{formatDate(product.snapshot_date, business?.date_format)}</dd></div>
             {product.category && <div><dt className="text-sm text-[#D8DCE6]">Category</dt><dd className="mt-1 font-bold">{product.category}</dd></div>}
           </dl>
         </section>

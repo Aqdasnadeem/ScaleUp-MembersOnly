@@ -17,37 +17,34 @@ export default function Header({
 }: HeaderProps) {
   const pathname = usePathname();
 
-  const getPageTitle = () => {
-    switch (pathname) {
-      case "/dashboard":
-      case "/demo/dashboard":
-        return "";
-      case "/":
-      case "/analytics/sales":
-      case "/analytics/inventory":
-      case "/analytics/expenses":
-      case "/analytics/feedback":
-      case "/forecasting":
-      case "/upload":
-      case "/history":
-      case "/profile":
-      case "/agent":
-      case "/investigation":
-      case "/evidence":
-      case "/recommendations":
-      case "/anomalies":
-      case "/alerts":
-      case "/dashboard/reports":
-      case "/reports":
-      case "/data":
-        return "";
-      default:
-        return "";
-    }
+  const pageTitles: Record<string, string> = {
+    "/dashboard": "Overview",
+    "/analytics/sales": "Sales and revenue",
+    "/analytics/inventory": "Inventory",
+    "/analytics/expenses": "Expenses",
+    "/analytics/feedback": "Customer reviews",
+    "/forecasting": "Forecasting",
+    "/upload": "Upload data",
+    "/history": "History",
+    "/profile": "Profile",
+    "/agent": "Assistant",
+    "/investigation": "Investigation",
+    "/evidence": "Evidence",
+    "/recommendations": "Recommendations",
+    "/anomalies": "Anomalies",
+    "/alerts": "Alerts",
+    "/dashboard/reports": "Business reports",
+    "/reports": "Reports",
+    "/data": "Data",
+    "/admin": "Overview",
+    "/admin/businesses": "Businesses",
+    "/admin/users": "Users",
   };
+  const currentPath = pathname.startsWith("/demo/") ? pathname.slice(5) : pathname;
+  const title = pageTitles[currentPath] ?? "Workspace";
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-[#E8DCC8] bg-[#FAF6EF] px-4 shadow-2xs sm:px-6 md:px-8 print:hidden">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-[#E8DCC8]/80 bg-[#FAF6EF]/95 px-4 backdrop-blur-md sm:px-6 md:px-8 print:hidden">
       <button
         type="button"
         onClick={onMenuClick}
@@ -63,19 +60,19 @@ export default function Header({
           <Menu aria-hidden="true" className="h-5 w-5" />
         )}
       </button>
-      {/* Page Title (Responsive Truncate) */}
-      {getPageTitle() && <div className="min-w-0 flex-1">
-        <h1 className="text-base sm:text-lg font-extrabold text-[#1F2A44] tracking-tight truncate">
-          {getPageTitle()}
-        </h1>
-      </div>}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-bold text-[#1F2A44]">{title}</p>
+        <p className="hidden text-xs font-medium text-[#5B6475] sm:block">
+          ScaleUp workspace
+        </p>
+      </div>
 
       <div className="flex shrink-0 items-center gap-2.5">
         {/* Anomaly Notification */}
         {isPreview && <Link
           href="/demo/anomalies"
           className="relative p-2 text-[#1F2A44] hover:text-gold-text bg-[#F6F1E8] hover:bg-white rounded-xl transition-all border border-[#E8DCC8]"
-          title="Demo alerts"
+          title="Alerts"
         >
           <Bell className="w-4 h-4" />
           <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#C6A75E] ring-2 ring-white" />

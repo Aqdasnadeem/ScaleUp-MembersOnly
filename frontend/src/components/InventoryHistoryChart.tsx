@@ -41,16 +41,16 @@ export default function InventoryHistoryChart({ productId, dateFormat }: { produ
   return (
     <section className="rounded-2xl border border-[#354261] bg-[#1B2540] p-5 text-[#F7F3EC] shadow-sm sm:p-6" aria-labelledby="inventory-history-heading">
       <h2 id="inventory-history-heading" className="text-lg font-bold">Inventory change history</h2>
-      <p className="mt-1 text-sm text-[#D8DCE6]">Stock levels on recorded snapshot dates, not individual stock transactions.</p>
+      <p className="mt-1 text-sm text-[#D8DCE6]">Stock levels on recorded dates, not individual transactions.</p>
       {error ? (
         <p className="mt-5 rounded-xl border border-[#E8A6A6] p-4 text-sm" role="alert">Unable to load inventory history: {error}</p>
       ) : !history ? (
         <p className="mt-5 text-sm" role="status">Loading inventory history…</p>
       ) : chartData.length === 0 ? (
-        <p className="mt-5 text-sm">No inventory snapshots found for this product.</p>
+        <p className="mt-5 text-sm">No stock records for this product.</p>
       ) : (
         <>
-          {chartData.length === 1 && <p className="mt-4 text-sm text-[#D8DCE6]">One snapshot is available. Upload another dated snapshot to see changes.</p>}
+          {chartData.length === 1 && <p className="mt-4 text-sm text-[#D8DCE6]">Only one stock record. Upload another dated inventory file to see changes.</p>}
           <div className="mt-5 h-80 w-full" role="img" aria-label="Inventory stock levels by snapshot date. The data table follows the chart.">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
@@ -63,7 +63,7 @@ export default function InventoryHistoryChart({ productId, dateFormat }: { produ
             </ResponsiveContainer>
           </div>
           <details className="mt-4 text-sm">
-            <summary className="cursor-pointer font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F7F3EC]">View snapshot data</summary>
+            <summary className="cursor-pointer font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F7F3EC]">View stock records</summary>
             <table className="mt-3 w-full text-left">
               <caption className="sr-only">Recorded inventory snapshot quantities</caption>
               <thead><tr className="border-b border-[#8290A8]"><th scope="col" className="py-2">Date</th><th scope="col" className="py-2">Stock units</th></tr></thead>

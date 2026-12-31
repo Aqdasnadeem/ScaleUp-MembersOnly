@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import Link from "next/link";
 import { CalendarDays, ShoppingBag, TrendingUp, Wallet } from "lucide-react";
 import {
   CartesianGrid,
@@ -179,13 +178,6 @@ export default function SalesAnalyticsDashboard() {
             Live sales performance for the selected date range.
           </p>
         </div>
-        <Link
-          href="/upload"
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#1B2540] px-5 py-3 text-sm font-bold text-[#F7F3EC] hover:bg-[#293655] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#72571F]"
-        >
-          <ShoppingBag className="h-4 w-4 text-[#C9A45C]" aria-hidden="true" />
-          Upload sales data
-        </Link>
       </header>
 
       <section
@@ -308,7 +300,7 @@ export default function SalesAnalyticsDashboard() {
           </p>
         ) : !data || chartData.length === 0 ? (
           <p className="mt-5 rounded-xl border border-dashed border-[#8A754B] bg-[#222E4B] p-6 text-sm text-[#F7F3EC]">
-            No sales records were found for this date range.
+            No sales records for these dates.
           </p>
         ) : (
           <div className="mt-5 h-80 w-full" role="img" aria-label="Gross revenue and orders trend chart">

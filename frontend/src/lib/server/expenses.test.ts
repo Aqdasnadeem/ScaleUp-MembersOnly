@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseExpenseCategories, parseExpenseEntries } from "../expenses";
+import { formatMonth } from "../date";
+
+test("month labels use readable names and preserve invalid input", () => {
+  assert.equal(formatMonth("2026-12"), "December 2026");
+  assert.equal(formatMonth("2026-01"), "January 2026");
+  assert.equal(formatMonth("2026-13"), "2026-13");
+  assert.equal(formatMonth("0000-01"), "0000-01");
+});
 
 test("expense category and entry responses preserve zero, changes and empty entries", () => {
   const categories = {

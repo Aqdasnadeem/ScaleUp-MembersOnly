@@ -10,7 +10,7 @@ export default function DemoUploadPage() {
     <div className="mx-auto max-w-5xl space-y-6 pb-12">
       <header>
         <h1 className="text-2xl font-bold text-[#1F2A44]">Your business files</h1>
-        <p className="mt-1 text-sm leading-6 text-[#5B6475]">These are example files in the read-only demo. Create an account to upload or manage your own CSV files.</p>
+        <p className="mt-1 text-sm leading-6 text-[#5B6475]">These are example files and are read-only. Create an account to upload or manage your own CSV files.</p>
       </header>
       <ul className="space-y-3">
         {SAMPLE_FILES.map((file) => (

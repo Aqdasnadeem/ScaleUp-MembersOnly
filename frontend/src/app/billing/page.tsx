@@ -69,7 +69,7 @@ export default function BillingPage() {
               </div>
               {billing.plan !== "pro" && (
                 <Button variant="gold" loading={upgrading} onClick={() => void upgrade()}>
-                  Upgrade (test payment - demo)
+                  Upgrade (test payment)
                 </Button>
               )}
             </div>
@@ -117,7 +117,7 @@ export default function BillingPage() {
               </table>
             </div>
             <p className="mt-3 text-xs text-[#5B6475]">
-              This is a demo. &quot;Upgrade&quot; runs a test payment only — no real money moves and no real gateway is called.
+              &quot;Upgrade&quot; runs a test payment only — no real money moves and no real gateway is called.
             </p>
           </section>
         </>

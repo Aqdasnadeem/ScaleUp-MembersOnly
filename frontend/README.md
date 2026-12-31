@@ -29,6 +29,8 @@ Alerts link to product details and use each product's latest uploaded inventory 
 the business's configured low-stock threshold determines low stock.
 Inventory products link to a chart of their recorded stock snapshots from the authenticated
 history API. The chart shows saved stock levels, not transactions inferred between snapshots.
+Inventory filters include in-stock products; the Alerts page filters low-stock and stockout
+items. Product rankings can be searched by name or code and filtered by margin availability.
 
 The Expenses page uses the authenticated local expense analytics API to compare
 category totals with the preceding calendar month and expand individual entries.
@@ -43,6 +45,8 @@ The Ask the assistant page calls the authenticated `/agent/questions` and
 and the latest 50 questions for the signed-in user. The backend requires its
 agent history migration and a locally running Ollama model; see its README.
 Feedback semantic search is not yet an agent tool.
+Assistant answers support Markdown and show tool steps and supporting records in collapsible
+sections without displaying internal identifiers.
 
 The Feedback insights page is a design preview only. Sentiment counts, topics and
 feedback rows remain unavailable until the P2-31/P2-32 backend is connected.

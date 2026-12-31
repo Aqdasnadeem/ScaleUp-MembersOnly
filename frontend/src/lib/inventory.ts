@@ -1,4 +1,5 @@
 export type StockStatus = "stockout" | "low_stock" | "in_stock";
+export type StockFilter = "all" | "low_stock" | "stockout";
 
 export interface InventoryProduct {
   product_id: number;
@@ -20,6 +21,10 @@ export interface InventoryAlertsResponse {
 export interface InventoryHistoryResponse {
   product_id: number;
   snapshots: Array<{ snapshot_date: string; stock_quantity: number }>;
+}
+
+export function filterInventoryProducts(products: InventoryProduct[], filter: StockFilter): InventoryProduct[] {
+  return filter === "all" ? products : products.filter((product) => product.status === filter);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

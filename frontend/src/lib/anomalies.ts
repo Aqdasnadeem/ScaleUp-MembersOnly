@@ -6,8 +6,8 @@ export interface Anomaly {
   date: string;
   metric: string;
   value: number;
-  baseline: number;
-  change_percent: number;
+  baseline: number | null;
+  change_percent: number | null;
   unit: "currency" | "units";
   explanation: string;
   evidence: Array<{ date: string; value: number }>;
@@ -17,6 +17,14 @@ export interface AnomaliesResponse {
   start_date: string;
   end_date: string;
   anomalies: Anomaly[];
+}
+
+export interface DetectionResult {
+  status: "completed";
+  sales: number;
+  inventory: number;
+  expense: number;
+  total: number;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -33,30 +41,73 @@ function isNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-export function parseAnomalies(value: unknown): AnomaliesResponse {
-  if (!isRecord(value) || !isDate(value.start_date) || !isDate(value.end_date) || !Array.isArray(value.anomalies)) {
+export function parseDetectionResult(value: unknown): DetectionResult {
+  if (!isRecord(value) || value.status !== "completed"
+    || ![value.sales, value.inventory, value.expense, value.total].every(
+      (count) => typeof count === "number" && Number.isSafeInteger(count) && count >= 0,
+    )
+    || typeof value.sales !== "number" || typeof value.inventory !== "number"
+    || typeof value.expense !== "number" || typeof value.total !== "number") {
+    throw new Error("The server returned an invalid detection response.");
+  }
+  return { status: "completed", sales: value.sales, inventory: value.inventory, expense: value.expense, total: value.total };
+}
+
+function evidencePoints(
+  type: AnomalyType,
+  date: string,
+  observed: number,
+  evidence: Record<string, unknown>,
+): Anomaly["evidence"] {
+  let points: unknown[] = [];
+  if (type === "sales" && Array.isArray(evidence.series)) {
+    points = [
+      ...evidence.series.map((point: unknown) => isRecord(point) ? { date: point.date, value: point.revenue } : point),
+      { date, value: observed },
+    ];
+  } else if (type === "inventory") {
+    points = [
+      { date: evidence.previous_date, value: evidence.previous_quantity },
+      { date: evidence.current_date, value: evidence.current_quantity },
+    ];
+  }
+  return points.map((point) => {
+    if (!isRecord(point) || !isDate(point.date) || !isNumber(point.value)) {
+      throw new Error("The server returned invalid anomaly evidence.");
+    }
+    return { date: point.date, value: point.value };
+  });
+}
+
+/** Maps the saved results from GET /anomalies to what the page displays. */
+export function parseAnomalies(value: unknown, productNames = new Map<string, string>()): Anomaly[] {
+  if (!isRecord(value) || !Array.isArray(value.anomalies)) {
     throw new Error("The server returned an invalid anomalies response.");
   }
-  const anomalies = value.anomalies.map((item: unknown): Anomaly => {
-    if (!isRecord(item) || typeof item.id !== "string" || !item.id ||
-      (item.type !== "sales" && item.type !== "expenses" && item.type !== "inventory") ||
-      !isDate(item.date) || typeof item.metric !== "string" || !item.metric ||
-      !isNumber(item.value) || item.value < 0 || !isNumber(item.baseline) || item.baseline <= 0 ||
-      !isNumber(item.change_percent) || (item.unit !== "currency" && item.unit !== "units") ||
-      typeof item.explanation !== "string" || !item.explanation || !Array.isArray(item.evidence) || item.evidence.length < 2) {
+  return value.anomalies.map((item: unknown): Anomaly => {
+    if (!isRecord(item) || !isNumber(item.anomaly_id) || !isDate(item.metric_date) || !isRecord(item.evidence)
+      || (item.type !== "sales" && item.type !== "expense" && item.type !== "inventory")
+      || !isNumber(item.observed_value)
+      || !(item.expected_value === null || isNumber(item.expected_value))
+      || !(item.size_pct === null || isNumber(item.size_pct))) {
       throw new Error("The server returned an invalid anomalies response.");
     }
-    const evidence = item.evidence.map((point: unknown) => {
-      if (!isRecord(point) || !isDate(point.date) || !isNumber(point.value) || point.value < 0) {
-        throw new Error("The server returned invalid anomaly evidence.");
-      }
-      return { date: point.date, value: point.value };
-    });
+    const type = item.type === "expense" ? "expenses" : item.type;
+    let metric = "Daily revenue";
+    let explanation = `Revenue was unusually ${item.observed_value > (item.expected_value ?? 0) ? "high" : "low"} compared with the previous 28 days.`;
+    if (type === "inventory") {
+      const name = productNames.get(String(item.evidence.product_id));
+      metric = name ? `Stock: ${name}` : "Product stock";
+      explanation = "Stock dropped sharply since the previous snapshot.";
+    } else if (type === "expenses") {
+      metric = typeof item.evidence.category === "string" ? `Expense: ${item.evidence.category}` : "Expense category";
+      explanation = "Spending in this category was higher than usual for the month.";
+    }
     return {
-      id: item.id, type: item.type, date: item.date, metric: item.metric,
-      value: item.value, baseline: item.baseline, change_percent: item.change_percent,
-      unit: item.unit, explanation: item.explanation, evidence,
+      id: String(item.anomaly_id), type, date: item.metric_date, metric, explanation,
+      value: item.observed_value, baseline: item.expected_value, change_percent: item.size_pct,
+      unit: type === "inventory" ? "units" : "currency",
+      evidence: evidencePoints(type, item.metric_date, item.observed_value, item.evidence),
     };
   });
-  return { start_date: value.start_date, end_date: value.end_date, anomalies };
 }

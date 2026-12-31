@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BotMessageSquare, PackageCheck, ReceiptText, TrendingUp, UploadCloud } from "lucide-react";
+import { ArrowRight, BotMessageSquare, PackageCheck, ReceiptText, TrendingUp } from "lucide-react";
 import MetricCard from "@/components/MetricCard";
 import { useBusiness } from "@/hooks/useBusiness";
 import { getExpenseCategories, getInventoryAlerts, getSalesAnalytics, listUploads, type SalesAnalyticsResponse, type UploadJob } from "@/lib/api";
-import { formatDate } from "@/lib/date";
+import { formatDate, formatMonth } from "@/lib/date";
 import type { ExpenseCategoriesResponse } from "@/lib/expenses";
 import type { InventoryAlertsResponse } from "@/lib/inventory";
 
@@ -78,16 +78,16 @@ export default function BusinessOverview() {
   const hasError = [sales.status, expenses.status, inventory.status, uploads.status].includes("error");
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-12">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm font-bold uppercase tracking-widest text-[#72571F]">{business?.business_name ?? "Your business"}</p>
-          <h1 className="mt-1 text-2xl font-bold text-[#1F2A44] sm:text-3xl">Business overview</h1>
-          <p className="mt-1 text-sm leading-6 text-[#5B6475]">See your business at a glance and pick up where you left off.</p>
+    <div className="mx-auto max-w-7xl space-y-7 pb-12">
+      <header className="relative overflow-hidden rounded-3xl bg-[#1F2A44] px-5 py-7 text-white shadow-[0_16px_40px_-24px_rgba(19,26,43,0.7)] sm:px-8 sm:py-9">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-24 h-64 w-64 rounded-full border border-[#C6A75E]/20 bg-[#C6A75E]/10" />
+        <div className="relative flex flex-wrap items-end justify-between gap-5">
+          <div className="max-w-2xl">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#E0C788]">{business?.business_name ?? "Your business"}</p>
+            <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Business overview</h1>
+            <p className="mt-3 max-w-lg text-sm leading-6 text-[#E8DCC8] sm:text-base">See your business at a glance and pick up where you left off.</p>
+          </div>
         </div>
-        <Link href="/upload" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#1F2A44] px-5 py-3 text-sm font-bold text-white hover:bg-[#2B3A5E]">
-          <UploadCloud className="h-4 w-4 text-[#E0C788]" aria-hidden="true" /> Upload data
-        </Link>
       </header>
 
       {businessError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">Your business details could not be loaded. Please sign in again.</p>}
@@ -99,30 +99,30 @@ export default function BusinessOverview() {
         </div>
       )}
 
-      <section aria-label="Business summary" className="grid gap-4 md:grid-cols-3">
+      <section aria-label="Business summary" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <MetricCard title="Sales" value={salesValue} subtitle="Gross revenue over the last 30 days" icon={TrendingUp} />
-        <MetricCard title="Expenses" value={expenseValue} subtitle={`Recorded spending in ${dates.month}`} icon={ReceiptText} />
+        <MetricCard title="Expenses" value={expenseValue} subtitle={`Spending in ${formatMonth(dates.month)}`} icon={ReceiptText} />
         <MetricCard title="Stock alerts" value={stockValue} subtitle="Low-stock and out-of-stock products" icon={PackageCheck} />
       </section>
 
       <section aria-labelledby="quick-actions-heading">
         <h2 id="quick-actions-heading" className="text-lg font-bold text-[#1F2A44]">What would you like to do?</h2>
-        <div className="mt-3 grid gap-4 md:grid-cols-3">
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[
             { href: "/agent", title: "Ask your assistant", text: "Ask a question about your business data.", icon: BotMessageSquare },
             { href: "/analytics/inventory", title: "Review inventory", text: "Check stock levels and products.", icon: PackageCheck },
             { href: "/analytics/sales", title: "Explore sales", text: "Open detailed revenue and order trends.", icon: TrendingUp },
           ].map(({ href, title, text, icon: Icon }) => (
-            <Link key={href} href={href} className="rounded-2xl border border-[#E8DCC8] bg-white p-5 shadow-sm transition hover:border-[#C6A75E]">
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#1F2A44] text-[#E0C788]"><Icon className="h-5 w-5" aria-hidden="true" /></span>
-              <span className="mt-4 flex items-center justify-between gap-2 text-sm font-bold text-[#1F2A44]">{title}<ArrowRight className="h-4 w-4 text-[#72571F]" aria-hidden="true" /></span>
-              <span className="mt-1 block text-sm text-[#5B6475]">{text}</span>
+            <Link key={href} href={href} className="sf-card group block p-5">
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#F6F1E8] text-[#72571F]"><Icon className="h-5 w-5" aria-hidden="true" /></span>
+              <span className="mt-4 flex items-center justify-between gap-2 text-sm font-bold text-[#1F2A44]">{title}<ArrowRight className="h-4 w-4 text-[#72571F] transition-transform group-hover:translate-x-1" aria-hidden="true" /></span>
+              <span className="mt-1 block text-sm leading-6 text-[#5B6475]">{text}</span>
             </Link>
           ))}
         </div>
       </section>
 
-      <section aria-labelledby="recent-uploads-heading" className="rounded-2xl border border-[#E8DCC8] bg-white p-5 shadow-sm sm:p-6">
+      <section aria-labelledby="recent-uploads-heading" className="sf-card p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 id="recent-uploads-heading" className="text-lg font-bold text-[#1F2A44]">Recent uploads</h2>

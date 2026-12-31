@@ -71,20 +71,18 @@ export default function MetricCard({
   }
 
   return (
-    <div className="bg-[#FAF6EF] rounded-2xl border border-[#E8DCC8] hover:border-[#C6A75E] p-6 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 relative overflow-hidden group">
-      {/* Gold top accent line */}
-      <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#1F2A44] via-[#C6A75E] to-[#E8DCC8] opacity-60 group-hover:opacity-100 transition-opacity" />
+    <div className="sf-card relative min-w-0 overflow-hidden p-5 sm:p-6">
 
       <div className="flex items-center justify-between">
-        <p className="text-[11px] font-bold text-[#1F2A44]/70 uppercase tracking-widest">
+        <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#5B6475]">
           {title}
         </p>
-        <div className="p-2.5 rounded-xl bg-[#1F2A44] border border-[#C6A75E]/40 text-[#C6A75E] shadow-sm">
-          <Icon className="w-4 h-4" />
+        <div className="rounded-xl bg-[#F6F1E8] p-2.5 text-[#72571F]">
+          <Icon className="h-5 w-5" aria-hidden="true" />
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-baseline gap-2">
+      <div className="mt-5 flex flex-wrap items-baseline gap-2">
         <h3 className="min-w-0 break-words text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1F2A44]">{value}</h3>
         {change && (
           <span

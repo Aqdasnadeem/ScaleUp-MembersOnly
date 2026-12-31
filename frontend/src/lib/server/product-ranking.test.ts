@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseProductRanking, sortProducts } from "../product-ranking";
+import { filterProducts, parseProductRanking, sortProducts } from "../product-ranking";
 
 const response = {
   start_date: "2026-03-10",
@@ -29,4 +29,12 @@ test("ranking accepts empty results but rejects malformed payloads", () => {
   assert.throws(() => parseProductRanking({ ...response, products: null }), /invalid product ranking response/);
   assert.throws(() => parseProductRanking({ ...response, products: [{ ...response.products[0], gross_revenue: "20" }] }), /invalid product ranking response/);
   assert.throws(() => parseProductRanking({ ...response, products: [{ ...response.products[0], margin_percent: "unknown" }] }), /invalid product ranking response/);
+});
+
+test("ranking filters search names or codes and distinguish zero from unavailable margin", () => {
+  const products = parseProductRanking(response).products;
+  assert.deepEqual(filterProducts(products, " pEn ", "all").map((item) => item.product_key), ["A"]);
+  assert.deepEqual(filterProducts(products, "c", "available").map((item) => item.product_key), ["C"]);
+  assert.deepEqual(filterProducts(products, "", "unavailable").map((item) => item.product_key), ["B"]);
+  assert.deepEqual(filterProducts(products, "", "available").map((item) => item.product_key), ["A", "C"]);
 });

@@ -46,6 +46,7 @@ body {
   background-color: #F6F1E8;
   color: #1F2A44;
   font-family: var(--font-sans);
+  word-spacing: 0.06em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -71,22 +72,41 @@ html {
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-sans);
   font-weight: 700;
-  letter-spacing: -0.025em;
 }
+
+main :is(h1, h2, h3, h4, h5, h6) + p:is(.text-sm, .text-xs):is(.mt-0\.5, .mt-1, .mt-1\.5) {
+  margin-top: 0.5rem;
+}
+
+.agent-answer { overflow-wrap: anywhere; line-height: 1.75; }
+.agent-answer > * + * { margin-top: 1rem; }
+.agent-answer > p:first-child { font-size: 1.375rem; font-weight: 600; line-height: 1.55; }
+.agent-answer strong { color: #1B2540; font-weight: 800; }
+.agent-answer h1, .agent-answer h2, .agent-answer h3 { margin-top: 1rem; font-size: 1.125rem; }
+.agent-answer ul, .agent-answer ol { padding-left: 1.5rem; }
+.agent-answer ul { list-style: disc; }
+.agent-answer ol { list-style: decimal; }
+.agent-answer a { color: #72571F; text-decoration: underline; }
+.agent-answer pre { overflow-x: auto; border-radius: 0.75rem; background: #E8DCC8; padding: 1rem; }
+.agent-answer table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+.agent-answer th, .agent-answer td { border: 1px solid #D5C3A5; padding: 0.5rem 0.75rem; text-align: left; }
+.agent-answer blockquote { border-left: 3px solid #C6A75E; padding-left: 1rem; }
 
 /* Modern Enterprise SaaS Card surfaces */
 .sf-card {
   background: #FFFFFF;
-  border: 1px solid #E8DCC8;
+  border: 1px solid #EDE4D6;
   border-radius: 1.25rem;
-  box-shadow: 0 4px 20px -2px rgba(31, 42, 68, 0.05);
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 2px 6px rgba(31, 42, 68, 0.03), 0 12px 30px -20px rgba(31, 42, 68, 0.18);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
 
-.sf-card:hover {
-  border-color: #C6A75E;
-  box-shadow: 0 12px 30px -4px rgba(31, 42, 68, 0.1);
-  transform: translateY(-2px);
+@media (hover: hover) {
+  a.sf-card:hover {
+    border-color: #C6A75E;
+    box-shadow: 0 14px 28px -16px rgba(31, 42, 68, 0.25);
+    transform: translateY(-2px);
+  }
 }
 
 .sf-card-dark {
@@ -124,7 +144,6 @@ h1, h2, h3, h4, h5, h6 {
   transform: translate3d(0, 30px, 0);
   transition: opacity 0.75s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
   transition-delay: var(--motion-delay, 0ms);
-  will-change: opacity, transform;
 }
 .motion-ready.motion-visible {
   opacity: 1;
@@ -230,8 +249,11 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 
   .motion-ready, .hero-enter, .visual-enter, .floating-card-1, .floating-card-2, .floating-demo-card, .wave-art {
@@ -239,6 +261,10 @@ h1, h2, h3, h4, h5, h6 {
     transition: none !important;
     transform: none !important;
     opacity: 1 !important;
+  }
+
+  .sf-card, .sf-card * {
+    transition-duration: 0.01ms !important;
   }
 }
 

@@ -164,9 +164,6 @@ export default function DashboardPage({ previewData }: { previewData: DashboardR
         <section className="rounded-2xl border border-[#D5C3A5] bg-[#FAF6EF] p-6 sm:p-8">
           <h2 className="text-xl font-bold text-[#1F2A44]">No data yet. Upload your first CSV to see your dashboard.</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[#5B6475]">Your files are checked before saving and belong only to your account.</p>
-          <Link href="/upload" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#1F2A44] px-5 py-3 text-sm font-bold text-white">
-            <UploadCloud className="h-4 w-4 text-[#E0C788]" aria-hidden="true" /> Upload data
-          </Link>
         </section>
       )}
 
@@ -191,7 +188,7 @@ export default function DashboardPage({ previewData }: { previewData: DashboardR
         ))}
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <section className="rounded-2xl border border-[#E8DCC8] bg-white p-5 sm:p-6" aria-labelledby="sales-chart-heading">
           <div className="flex items-center justify-between gap-4">
             <div>
@@ -260,7 +257,7 @@ export default function DashboardPage({ previewData }: { previewData: DashboardR
                 </BarChart>
               </ResponsiveContainer>
             </div>
-          ) : <p className="mt-5 rounded-xl border border-dashed border-[#D5C3A5] bg-[#FAF6EF] p-6 text-sm text-[#5B6475]">Upload expenses with budget values to see the category chart.</p>}
+          ) : <p className="mt-5 rounded-xl border border-dashed border-[#D5C3A5] bg-[#FAF6EF] p-6 text-sm text-[#5B6475]">Upload expenses with budgets to see the chart.</p>}
         </section>
 
         <section className="rounded-2xl border border-[#E8DCC8] bg-white p-5 sm:p-6" aria-labelledby="low-stock-heading">
@@ -274,7 +271,7 @@ export default function DashboardPage({ previewData }: { previewData: DashboardR
           {!hasInventory ? (
             <p className="mt-5 rounded-xl bg-[#FAF6EF] p-4 text-sm text-[#5B6475]">Upload an inventory CSV to check stock.</p>
           ) : data.lowStockItems.length === 0 ? (
-            <p className="mt-5 rounded-xl bg-[#FAF6EF] p-4 text-sm text-[#374151]">No items are at or below their reorder threshold.</p>
+            <p className="mt-5 rounded-xl bg-[#FAF6EF] p-4 text-sm text-[#374151]">No items need reordering.</p>
           ) : (
             <ul className="mt-4 divide-y divide-[#E8DCC8]">
               {data.lowStockItems.map((item, index) => (
@@ -301,7 +298,7 @@ export default function DashboardPage({ previewData }: { previewData: DashboardR
         {data.alerts.length === 0 ? (
           <p className="mt-4 text-sm text-[#5B6475]">
             {hasInventory || hasExpenses
-              ? "No inventory or expense budget alerts were found in your uploaded records."
+              ? "No stock or expense budget alerts in your uploads."
               : "Upload inventory and expenses with budgets to check for alerts."}
           </p>
         ) : (

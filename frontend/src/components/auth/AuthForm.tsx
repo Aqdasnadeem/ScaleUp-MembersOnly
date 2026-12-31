@@ -124,7 +124,7 @@ function AuthFormContent({ mode }: { mode: AuthMode }) {
             <span className="text-3xl font-extrabold tracking-tight text-[#1F2A44]">ScaleUp</span>
           </Link>
         </div>
-        <div className="w-full max-w-xl rounded-2xl border border-[#D5C3A5] bg-white p-5 shadow-sm sm:p-8 lg:p-10">
+        <div className="sf-card w-full max-w-xl p-5 sm:p-8 lg:p-10">
           <div
             role="tablist"
             aria-label="Account options"
@@ -269,23 +269,6 @@ function AuthFormContent({ mode }: { mode: AuthMode }) {
               {!loading && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
             </button>
           </form>
-
-          {!isSignUp && (
-            <>
-              <div className="my-5 flex items-center gap-3 text-xs font-semibold uppercase tracking-wide text-[#5B6475]">
-                <span className="h-px flex-1 bg-[#D5C3A5]" />
-                or
-                <span className="h-px flex-1 bg-[#D5C3A5]" />
-              </div>
-              <Link
-                href="/demo/dashboard"
-                className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-[#1F2A44] bg-white px-4 py-3 text-sm font-bold text-[#1F2A44] hover:bg-[#FAF6EF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#88682A]"
-              >
-                View the sample dashboard (no sign up needed)
-              </Link>
-              <p className="mt-2 text-center text-xs text-[#5B6475]">The sample dashboard uses made-up data.</p>
-            </>
-          )}
 
           <Link href="/" className="mt-5 inline-flex min-h-10 w-full items-center justify-center rounded-lg text-sm font-semibold text-[#72571F] underline underline-offset-4 hover:text-[#1F2A44] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#88682A]">
             Back to ScaleUp

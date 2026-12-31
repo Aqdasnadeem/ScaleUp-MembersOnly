@@ -65,7 +65,6 @@ export default function AnomaliesPage() {
           <AlertTriangle className="mx-auto h-8 w-8 text-[#72571F]" aria-hidden="true" />
           <h2 className="mt-3 text-lg font-bold text-[#1F2A44]">No alerts to review</h2>
           <p className="mt-1 text-sm text-[#5B6475]">Upload inventory or expenses with budget values to calculate alerts.</p>
-          <Link href="/upload" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-[#1F2A44] px-4 py-2 text-sm font-bold text-white">Upload data</Link>
         </div>
       )}
       {!loading && !error && filtered.length > 0 && (

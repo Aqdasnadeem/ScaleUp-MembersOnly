@@ -17,6 +17,17 @@ export interface ProductRankingResponse {
 
 export type ProductSortKey = "product_name" | "gross_revenue" | "previous_gross_revenue" | "margin_percent";
 export type SortDirection = "ascending" | "descending";
+export type MarginFilter = "all" | "available" | "unavailable";
+
+export function filterProducts(products: ProductPerformance[], query: string, margin: MarginFilter): ProductPerformance[] {
+  const search = query.trim().toLocaleLowerCase();
+  return products.filter((product) => {
+    const matchesSearch = !search || product.product_name.toLocaleLowerCase().includes(search)
+      || product.product_key.toLocaleLowerCase().includes(search);
+    const matchesMargin = margin === "all" || (margin === "available" ? product.margin_percent !== null : product.margin_percent === null);
+    return matchesSearch && matchesMargin;
+  });
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

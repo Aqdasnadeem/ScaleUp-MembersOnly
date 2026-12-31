@@ -109,7 +109,7 @@ export default function Sidebar({ isMobileOpen, isCollapsed, onNavigate, onSideb
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-50 flex h-screen w-72 shrink-0 flex-col overflow-hidden border-r border-[#C6A75E]/30 bg-[#1F2A44] text-[#E8DCC8] shadow-2xl transition-all duration-200 lg:sticky lg:top-0 lg:z-20 ${isCollapsed ? "lg:w-20" : "lg:w-72"} lg:translate-x-0 print:hidden ${
+      className={`fixed inset-y-0 left-0 z-50 flex h-screen w-72 max-w-[calc(100vw-1rem)] shrink-0 flex-col overflow-hidden border-r border-[#C6A75E]/30 bg-[#1F2A44] text-[#E8DCC8] shadow-2xl transition-[transform,width,visibility] duration-200 lg:sticky lg:top-0 lg:z-20 lg:max-w-none ${isCollapsed ? "lg:w-20" : "lg:w-72"} lg:translate-x-0 print:hidden ${
         isMobileOpen ? "translate-x-0" : "-translate-x-full max-lg:invisible max-lg:pointer-events-none"
       }`}
     >
@@ -118,10 +118,17 @@ export default function Sidebar({ isMobileOpen, isCollapsed, onNavigate, onSideb
         <div className={`flex items-center justify-between gap-2 border-b border-[#2D3D60] bg-[#131A2B]/70 ${isCollapsed ? "p-3 lg:flex-col" : "px-4 py-3"}`}>
           <Link href="/" onClick={onNavigate} className={`flex items-center gap-3 group ${isCollapsed ? "lg:justify-center" : ""}`}>
             <ScaleUpLogo size="md" preload />
-            {!isCollapsed && (
-              <span className="text-2xl font-extrabold text-white tracking-wide">ScaleUp</span>
-            )}
+            <span className={`text-2xl font-extrabold tracking-wide text-white ${isCollapsed ? "lg:hidden" : ""}`}>ScaleUp</span>
           </Link>
+          <button
+            type="button"
+            onClick={onNavigate}
+            aria-label="Close navigation menu"
+            aria-controls="primary-navigation"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#E8DCC8] transition-colors hover:bg-[#2B3A5E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E0C788] lg:hidden"
+          >
+            <X aria-hidden="true" className="h-5 w-5" />
+          </button>
           <button
             type="button"
             onClick={onSidebarToggle}
@@ -138,9 +145,9 @@ export default function Sidebar({ isMobileOpen, isCollapsed, onNavigate, onSideb
         <nav id="primary-navigation" aria-label="Primary navigation" className="sidebar-navigation min-h-0 flex-1 overflow-y-auto px-3 py-3 space-y-2">
           {(isAdmin ? ADMIN_NAV_GROUPS : NAV_GROUPS).map((group) => (
             <div key={group.groupName} className="space-y-0.5">
-              {!isCollapsed && <p className="px-3 py-1 text-[11px] font-bold tracking-widest uppercase text-[#E0C788]">
+              <p className={`px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-[#E0C788] ${isCollapsed ? "lg:hidden" : ""}`}>
                 {group.groupName}
-              </p>}
+              </p>
               {group.items.map((item) => {
                 // /admin is the overview root, so it must only match exactly.
                 const isActive = activePath === item.href
@@ -155,7 +162,7 @@ export default function Sidebar({ isMobileOpen, isCollapsed, onNavigate, onSideb
                     aria-current={isActive ? "page" : undefined}
                     aria-label={isCollapsed ? item.name : undefined}
                     title={isCollapsed ? item.name : undefined}
-                    className={`flex min-h-9 items-center justify-between rounded-lg px-3 py-2 text-[13px] leading-4 font-semibold transition-all duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E0C788] ${
+                    className={`flex min-h-9 items-center justify-between rounded-lg px-3 py-2 text-[13px] leading-4 font-semibold transition-[background-color,color,transform,box-shadow] duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E0C788] ${
                       isCollapsed ? "lg:justify-center lg:px-2" : ""} ${
                       isActive
                         ? "bg-[#C6A75E] text-[#1F2A44] font-bold shadow-md shadow-[#C6A75E]/25"
@@ -168,15 +175,15 @@ export default function Sidebar({ isMobileOpen, isCollapsed, onNavigate, onSideb
                           isActive ? "text-[#1F2A44]" : "text-[#C6A75E]"
                         }`}
                       />
-                      {!isCollapsed && <span className="truncate">{item.name}</span>}
+                      <span className={`truncate ${isCollapsed ? "lg:hidden" : ""}`}>{item.name}</span>
                     </div>
 
-                    {item.planned && !isPreview && !isCollapsed && (
-                      <span className="shrink-0 rounded-full border border-[#C6A75E]/40 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#E0C788]">
+                    {item.planned && !isPreview && (
+                      <span className={`shrink-0 rounded-full border border-[#C6A75E]/40 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#E0C788] ${isCollapsed ? "lg:hidden" : ""}`}>
                         Planned (FYP-2)
                       </span>
                     )}
-                    {item.badge && !isCollapsed && (
+                    {item.badge && (
                       <span
                         className={`text-xs px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
                           isActive
@@ -184,7 +191,7 @@ export default function Sidebar({ isMobileOpen, isCollapsed, onNavigate, onSideb
                             : item.badge === "Demo"
                             ? "bg-rose-500/20 text-rose-300 border border-rose-500/40"
                             : "bg-[#131A2B] text-[#C6A75E] border border-[#C6A75E]/40"
-                        }`}
+                        } ${isCollapsed ? "lg:hidden" : ""}`}
                       >
                         {item.badge}
                       </span>
@@ -200,28 +207,28 @@ export default function Sidebar({ isMobileOpen, isCollapsed, onNavigate, onSideb
       {/* Footer User Profile & Logout */}
       <div className={`relative z-10 shrink-0 border-t border-[#2D3D60] bg-[#131A2B] ${isCollapsed ? "p-2 lg:p-2" : "p-4"}`}>
         {null}
-        <div className={`flex ${isCollapsed ? "flex-col items-center gap-1" : "items-center justify-between gap-2 px-1"}`}>
+        <div className={`flex items-center justify-between gap-2 px-1 ${isCollapsed ? "lg:flex-col lg:gap-1" : ""}`}>
           <Link
             href={isAdmin ? "/admin" : navigationHref("/profile")}
             onClick={onNavigate}
-            className={`flex min-w-0 items-center gap-2.5 overflow-hidden rounded-lg p-1 hover:bg-[#2B3A5E] ${isCollapsed ? "h-10 w-10 shrink-0 justify-center p-0 lg:justify-center" : "flex-1"}`}
+            className={`flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden rounded-lg p-1 hover:bg-[#2B3A5E] ${isCollapsed ? "lg:h-10 lg:w-10 lg:flex-none lg:justify-center lg:p-0" : ""}`}
             aria-label="Open profile"
           >
             <div className="w-8 h-8 shrink-0 rounded-full bg-[#C6A75E] flex items-center justify-center font-bold text-xs text-[#1F2A44] shadow-sm">
               {initials}
             </div>
-            {!isCollapsed && <div className="min-w-0 overflow-hidden leading-4">
+            <div className={`min-w-0 overflow-hidden leading-4 ${isCollapsed ? "lg:hidden" : ""}`}>
               <p className="truncate text-xs font-bold text-white">{isAdmin ? "Super Admin" : "Business User"}</p>
               <p className="truncate text-[11px] text-[#E0C788]">{businessName}</p>
-            </div>}
+            </div>
           </Link>
 
           {isPreview ? (
             <Link
               href="/login"
               onClick={onNavigate}
-              title="Leave demo preview"
-              aria-label="Leave demo preview"
+              title="Leave preview"
+              aria-label="Leave preview"
               className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg p-1.5 text-[#E8DCC8]/80 transition-colors hover:bg-[#2B3A5E] hover:text-white"
             >
               <LogOut className="w-4 h-4" aria-hidden="true" />

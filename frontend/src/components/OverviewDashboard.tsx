@@ -32,7 +32,7 @@ import {
   type UploadJob,
 } from "@/lib/api";
 import type { InventoryAlertsResponse } from "@/lib/inventory";
-import { formatDate } from "@/lib/date";
+import { formatDate, formatMonth } from "@/lib/date";
 import MetricCard from "@/components/MetricCard";
 
 interface DateRange {
@@ -202,13 +202,6 @@ export default function OverviewDashboard() {
             A summary across sales, inventory, expenses and recent uploads.
           </p>
         </div>
-        <Link
-          href="/upload"
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#1B2540] px-5 py-3 text-sm font-bold text-[#F7F3EC] hover:bg-[#293655] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#72571F]"
-        >
-          <ShoppingBag className="h-4 w-4 text-[#C9A45C]" aria-hidden="true" />
-          Upload data
-        </Link>
       </header>
 
       <section className="rounded-2xl border border-[#D8CCB8] bg-[#F7F3EC] p-4 sm:p-5" aria-labelledby="overview-filters-heading">
@@ -302,7 +295,7 @@ export default function OverviewDashboard() {
         <MetricCard
           title="Expenses this month"
           value={expenseTotal !== null ? formatCurrency(expenseTotal, currency) : loading && !businessError ? "Loading…" : "—"}
-          subtitle={month ? `Spending for ${month}` : "—"}
+          subtitle={month ? `Spending for ${formatMonth(month)}` : "—"}
           icon={BarChart3}
         />
       </section>
@@ -337,7 +330,7 @@ export default function OverviewDashboard() {
             </p>
           ) : !sales || chartData.length === 0 ? (
             <p className="mt-5 rounded-xl border border-dashed border-[#8A754B] bg-[#222E4B] p-6 text-sm text-[#F7F3EC]">
-              No sales records were found for this date range.
+              No sales records for these dates.
             </p>
           ) : (
             <div className="mt-5 h-64 w-full" role="img" aria-label="Sales trend chart">
@@ -394,13 +387,13 @@ export default function OverviewDashboard() {
 
         <section className="rounded-2xl border border-[#354261] bg-[#1B2540] p-5 text-[#F7F3EC] shadow-sm sm:p-6" aria-labelledby="stock-alerts-heading">
           <h2 id="stock-alerts-heading" className="text-lg font-bold text-[#F7F3EC]">Stock alerts</h2>
-          <p className="mt-1 text-sm text-[#D8DCE6]">Based on latest inventory snapshots.</p>
+          <p className="mt-1 text-sm text-[#D8DCE6]">Based on the latest stock records.</p>
           {loading && !businessError ? (
             <p className="mt-5 text-sm text-[#D8DCE6]" role="status">Loading stock alerts…</p>
           ) : !alerts?.has_inventory ? (
-            <p className="mt-5 text-sm text-[#D8DCE6]">No inventory snapshots found. Upload inventory data to see stock levels.</p>
+            <p className="mt-5 text-sm text-[#D8DCE6]">No stock records yet. Upload inventory to see stock levels.</p>
           ) : alerts.alerts.length === 0 ? (
-            <p className="mt-5 text-sm text-[#D8DCE6]">All products are stocked above the low-stock threshold.</p>
+            <p className="mt-5 text-sm text-[#D8DCE6]">All products are above the low-stock limit.</p>
           ) : (
             <ul className="mt-4 divide-y divide-[#53617A] max-h-60 overflow-y-auto">
               {alerts.alerts.slice(0, 5).map((item) => (

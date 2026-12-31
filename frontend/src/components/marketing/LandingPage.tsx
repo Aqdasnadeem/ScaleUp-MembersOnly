@@ -84,7 +84,6 @@ const features: { title: string; description: string; icon: LucideIcon; badge?: 
     title: "Plain-English questions",
     description: "Ask \"why did sales drop?\" the way you would ask a person.",
     icon: MessageSquareText,
-    badge: "Demo",
   },
   {
     title: "Evidence with every answer",
@@ -95,7 +94,6 @@ const features: { title: string; description: string; icon: LucideIcon; badge?: 
     title: "Stock and cost alerts",
     description: "Get flagged when an item runs out or a cost goes over budget.",
     icon: PackageCheck,
-    badge: "Demo",
   },
   {
     title: "Reports and sales forecast",
@@ -162,6 +160,66 @@ function useReducedMotion() {
   return reducedMotion;
 }
 
+function SampleAnswer({ demo, questionIndex, demoRun, reducedMotion }: {
+  demo: (typeof questions)[number];
+  questionIndex: number;
+  demoRun: number;
+  reducedMotion: boolean;
+}) {
+  const [animation, setAnimation] = useState({ questionIndex, length: 0 });
+  const typedLength = animation.questionIndex === questionIndex ? animation.length : 0;
+  const answerComplete = typedLength >= demo.answer.length;
+
+  useEffect(() => {
+    if (reducedMotion) {
+      const timer = window.setTimeout(
+        () => setAnimation({ questionIndex, length: demo.answer.length }),
+        0,
+      );
+      return () => window.clearTimeout(timer);
+    }
+
+    let length = 0;
+    const timer = window.setInterval(() => {
+      length = Math.min(length + 3, demo.answer.length);
+      setAnimation({ questionIndex, length });
+      if (length >= demo.answer.length) window.clearInterval(timer);
+    }, 22);
+    return () => window.clearInterval(timer);
+  }, [demoRun, reducedMotion, demo.answer, questionIndex]);
+
+  return (
+    <>
+      <p className="mt-2 min-h-14 text-sm leading-6 text-[#1F2A44]" aria-live="polite" aria-atomic="true">
+        <span className="sr-only">{demo.answer}</span>
+        <span aria-hidden="true">
+          {demo.answer.slice(0, typedLength)}
+          {!answerComplete && <span className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-[#72571F]" />}
+        </span>
+      </p>
+      {answerComplete && (
+        <div className="mt-4 border-t border-[#D5C3A5] pt-4">
+          <p className="text-xs font-bold uppercase tracking-wider text-[#72571F]">Records checked</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {demo.records.map((record) => (
+              <span key={record} className="rounded-md border border-[#D5C3A5] bg-white px-2.5 py-1 text-xs font-semibold text-[#1F2A44]">
+                {record}
+              </span>
+            ))}
+          </div>
+          <ul className="mt-3 space-y-2">
+            {demo.evidence.map((row) => (
+              <li key={row} className="rounded-lg border border-[#E8DCC8] bg-white px-3 py-2 text-xs leading-5 text-[#374151] sm:text-sm">
+                {row}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+
 export default function LandingPage() {
   const router = useRouter();
   const reducedMotion = useReducedMotion();
@@ -170,14 +228,11 @@ export default function LandingPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [selectedQuestion, setSelectedQuestion] = useState(0);
   const [demoRun, setDemoRun] = useState(0);
-  const [answerAnimation, setAnswerAnimation] = useState({ questionIndex: 0, length: 0 });
   const [videoOpen, setVideoOpen] = useState(false);
   const videoDialogRef = useRef<HTMLDialogElement>(null);
   const walkthroughFrameRef = useRef<HTMLIFrameElement>(null);
   const playButtonRef = useRef<HTMLButtonElement>(null);
   const selectedDemo = questions[selectedQuestion];
-  const typedLength = answerAnimation.questionIndex === selectedQuestion ? answerAnimation.length : 0;
-  const answerComplete = typedLength >= selectedDemo.answer.length;
 
   useEffect(() => {
     const sections = navigation
@@ -197,24 +252,6 @@ export default function LandingPage() {
     sections.forEach((section) => observer.observe(section));
     return () => observer.disconnect();
   }, []);
-
-  useEffect(() => {
-    if (reducedMotion) {
-      const timer = window.setTimeout(
-        () => setAnswerAnimation({ questionIndex: selectedQuestion, length: selectedDemo.answer.length }),
-        0,
-      );
-      return () => window.clearTimeout(timer);
-    }
-
-    let length = 0;
-    const timer = window.setInterval(() => {
-      length = Math.min(length + 3, selectedDemo.answer.length);
-      setAnswerAnimation({ questionIndex: selectedQuestion, length });
-      if (length >= selectedDemo.answer.length) window.clearInterval(timer);
-    }, 22);
-    return () => window.clearInterval(timer);
-  }, [demoRun, reducedMotion, selectedDemo.answer, selectedQuestion]);
 
   useEffect(() => {
     const dialog = videoDialogRef.current;
@@ -273,7 +310,7 @@ export default function LandingPage() {
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-30 border-b border-[#D5C3A5] bg-[#1F2A44] text-[#E8DCC8]">
+      <header className="sticky top-0 z-30 border-b border-[#D5C3A5]/40 bg-[#1F2A44]/95 text-[#E8DCC8] shadow-[0_8px_24px_-20px_#131A2B] backdrop-blur-md">
         <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link
             href="/"
@@ -341,8 +378,11 @@ export default function LandingPage() {
       </header>
 
       <main id="main-content">
-        <section className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 py-12 sm:px-6 md:py-20 lg:grid-cols-[1.05fr_0.95fr]">
+        <section className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 py-14 sm:px-6 md:py-24 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
           <div className="hero-enter">
+            <p className="inline-flex items-center gap-2 rounded-full border border-[#D5C3A5] bg-white/70 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-[#72571F]">
+              <Sparkles className="h-4 w-4" aria-hidden="true" /> Business analytics, simplified
+            </p>
             <h1 className="mt-4 max-w-xl text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl lg:text-6xl">
               Find out why your sales changed.
             </h1>
@@ -481,29 +521,7 @@ export default function LandingPage() {
                 <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#72571F]">
                   <Sparkles className="h-4 w-4" aria-hidden="true" /> Answer
                 </p>
-                <p className="mt-2 min-h-14 text-sm leading-6 text-[#1F2A44]" aria-live="polite" aria-atomic="true">
-                  {selectedDemo.answer.slice(0, typedLength)}
-                  {!answerComplete && <span aria-hidden="true" className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-[#72571F]" />}
-                </p>
-                {answerComplete && (
-                  <div className="mt-4 border-t border-[#D5C3A5] pt-4">
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#72571F]">Records checked</p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {selectedDemo.records.map((record) => (
-                        <span key={record} className="rounded-md border border-[#D5C3A5] bg-white px-2.5 py-1 text-xs font-semibold text-[#1F2A44]">
-                          {record}
-                        </span>
-                      ))}
-                    </div>
-                    <ul className="mt-3 space-y-2">
-                      {selectedDemo.evidence.map((row) => (
-                        <li key={row} className="rounded-lg border border-[#E8DCC8] bg-white px-3 py-2 text-xs leading-5 text-[#374151] sm:text-sm">
-                          {row}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+                <SampleAnswer demo={selectedDemo} questionIndex={selectedQuestion} demoRun={demoRun} reducedMotion={reducedMotion} />
               </div>
             </div>
           </div>
@@ -515,7 +533,7 @@ export default function LandingPage() {
             <h2 className="mt-2 text-3xl font-bold sm:text-4xl">What you can do with ScaleUp</h2>
             <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {features.map(({ title, description, icon: Icon, badge }) => (
-                <article key={title} aria-label={badge === "Planned" ? `${title}, planned` : title} className="rounded-2xl border border-[#E8DCC8] bg-white p-5">
+                <article key={title} aria-label={badge === "Planned" ? `${title}, planned` : title} className="sf-card p-5 sm:p-6">
                   <div className="flex items-start justify-between gap-3">
                     <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1F2A44] text-[#E0C788]">
                       <Icon className="h-5 w-5" aria-hidden="true" />
@@ -636,8 +654,7 @@ export default function LandingPage() {
         </div>
         <div className="border-t border-[#2D3D60]">
           <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-4 text-xs text-[#E8DCC8]/80 sm:px-6 sm:flex-row sm:items-center sm:justify-between">
-            <p>© 2026 ScaleUp</p>
-            <p>Sample screens use demo data</p>
+            <p>© 2026 ScaleUp</p>
           </div>
         </div>
       </footer>

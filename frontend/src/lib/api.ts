@@ -1,5 +1,5 @@
 import { parseProductRanking, type ProductRankingResponse } from "./product-ranking";
-import { parseAnomalies, type AnomaliesResponse } from "./anomalies";
+import { parseAnomalies, parseDetectionResult, type AnomaliesResponse, type DetectionResult } from "./anomalies";
 import { parseAgentHistory, parseAgentSession, type AgentSession } from "./agent";
 import {
   parseExpenseCategories,
@@ -502,13 +502,25 @@ export async function getExpenseCategories(month: string): Promise<ExpenseCatego
 }
 
 export async function getAnomalies(startDate: string, endDate: string): Promise<AnomaliesResponse> {
-  const query = new URLSearchParams({ start_date: startDate, end_date: endDate });
-  const response = await request(`/analytics/anomalies?${query.toString()}`);
-  const result = parseAnomalies(await response.json());
-  if (result.start_date !== startDate || result.end_date !== endDate) {
-    throw new Error("The server returned anomalies for a different date range.");
+  const body = await (await request("/anomalies")).json();
+  let anomalies = parseAnomalies(body);
+  if (anomalies.some((item) => item.type === "inventory")) {
+    // Names are optional; the results still display without them.
+    const products = await getInventoryProducts().catch(() => null);
+    if (products) {
+      anomalies = parseAnomalies(body, new Map(products.map((item) => [String(item.product_id), item.product_name])));
+    }
   }
-  return result;
+  return {
+    start_date: startDate,
+    end_date: endDate,
+    anomalies: anomalies.filter((item) => item.date >= startDate && item.date <= endDate),
+  };
+}
+
+export async function runAnomalyDetection(): Promise<DetectionResult> {
+  const response = await request("/anomalies/run", { method: "POST" });
+  return parseDetectionResult(await response.json());
 }
 
 export async function getExpenseEntries(month: string, category: string): Promise<ExpenseEntriesResponse> {

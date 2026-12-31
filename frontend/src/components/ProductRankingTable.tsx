@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { getProductRanking } from "@/lib/api";
 import { formatDate } from "@/lib/date";
 import {
+  filterProducts,
   sortProducts,
+  type MarginFilter,
   type ProductRankingResponse,
   type ProductSortKey,
   type SortDirection,
@@ -32,6 +34,8 @@ export default function ProductRankingTable({
   const [error, setError] = useState<string | null>(null);
   const [sortKey, setSortKey] = useState<ProductSortKey>("gross_revenue");
   const [direction, setDirection] = useState<SortDirection>("descending");
+  const [query, setQuery] = useState("");
+  const [margin, setMargin] = useState<MarginFilter>("all");
 
   useEffect(() => {
     let active = true;
@@ -57,6 +61,7 @@ export default function ProductRankingTable({
     currency,
     maximumFractionDigits: 2,
   }).format(value);
+  const filteredProducts = data ? filterProducts(data.products, query, margin) : [];
 
   return (
     <section className="rounded-2xl border border-[#354261] bg-[#1B2540] p-5 text-[#F7F3EC] shadow-sm sm:p-6" aria-labelledby="product-ranking-heading">
@@ -68,9 +73,29 @@ export default function ProductRankingTable({
       ) : !data ? (
         <p className="mt-5 text-sm" role="status">Loading product rankings…</p>
       ) : data.products.length === 0 ? (
-        <p className="mt-5 text-sm">No product sales were found in either comparison period.</p>
+        <p className="mt-5 text-sm">No product sales in either period.</p>
       ) : (
-        <div className="mt-5 overflow-x-auto">
+        <>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          <label className="text-sm font-semibold">Search products
+            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Product name or code"
+              className="mt-1 block min-h-11 w-full rounded-lg border border-[#8290A8] bg-white px-3 text-[#1B2540]" />
+          </label>
+          <label className="text-sm font-semibold">Margin
+            <select value={margin} onChange={(event) => {
+              const value = event.target.value;
+              if (value === "all" || value === "available" || value === "unavailable") setMargin(value);
+            }}
+              className="mt-1 block min-h-11 w-full rounded-lg border border-[#8290A8] bg-white px-3 text-[#1B2540]">
+              <option value="all">All</option>
+              <option value="available">With margin</option>
+              <option value="unavailable">Margin N/A</option>
+            </select>
+          </label>
+        </div>
+        {filteredProducts.length === 0 ? (
+          <p className="mt-5 text-sm">No products match your filters.</p>
+        ) : <div className="mt-5 overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <caption className="sr-only">Product revenue and margin comparison. Select a column heading to sort.</caption>
             <thead>
@@ -92,7 +117,7 @@ export default function ProductRankingTable({
               </tr>
             </thead>
             <tbody>
-              {sortProducts(data.products, sortKey, direction).map((product) => (
+              {sortProducts(filteredProducts, sortKey, direction).map((product) => (
                 <tr key={product.product_id} className="border-b border-[#53617A]">
                   <th scope="row" className="py-4 pr-4 font-semibold">
                     {product.product_name}
@@ -105,7 +130,8 @@ export default function ProductRankingTable({
               ))}
             </tbody>
           </table>
-        </div>
+        </div>}
+        </>
       )}
     </section>
   );

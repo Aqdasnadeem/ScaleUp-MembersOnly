@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { getExpenseCategories, getExpenseEntries } from "@/lib/api";
-import { formatDate } from "@/lib/date";
+import { formatDate, formatMonth } from "@/lib/date";
 import type { ExpenseCategoriesResponse, ExpenseCategory, ExpenseEntriesResponse } from "@/lib/expenses";
 import { useBusiness } from "@/hooks/useBusiness";
 
@@ -35,7 +34,7 @@ function Entries({ month, category, currency, dateFormat }: {
 
   if (error) return <p className="mt-4 text-sm" role="alert">Unable to load entries: {error}</p>;
   if (!data) return <p className="mt-4 text-sm" role="status">Loading entries…</p>;
-  if (data.entries.length === 0) return <p className="mt-4 text-sm">No entries in this category for the selected month.</p>;
+  if (data.entries.length === 0) return <p className="mt-4 text-sm">No entries for this category this month.</p>;
   return (
     <div className="mt-4 overflow-x-auto">
       <table className="w-full min-w-[400px] text-left text-sm">
@@ -97,9 +96,12 @@ function CategoryList({ month, currency, dateFormat }: { month: string; currency
   if (!data) return <p className="mt-5 text-sm" role="status">Loading expenses…</p>;
   return (
     <>
-      <p className="mt-2 text-sm text-[#D8DCE6]">Comparing {data.month} with {data.previous_month}. N/A means the previous total was zero.</p>
+      <p className="mt-2 text-sm text-[#D8DCE6]">{formatMonth(data.month)} vs {formatMonth(data.previous_month)}</p>
+      {data.categories.some((item) => item.change_percent === null) && (
+        <p className="mt-1 text-sm text-[#D8DCE6]">N/A: the previous total was zero.</p>
+      )}
       {data.categories.length === 0 ? (
-        <p className="mt-5 text-sm">No expense entries in either month. Upload expense data to see categories.</p>
+        <p className="mt-5 text-sm">No expenses in either month. Upload expenses to see categories.</p>
       ) : (
         <ul className="mt-4">
           {data.categories.map((item) => <CategoryRow key={item.category} item={item} month={month} currency={currency} dateFormat={dateFormat} />)}
@@ -120,7 +122,6 @@ export default function ExpensesAnalytics() {
           <h1 className="text-2xl font-bold text-[#1B2540] sm:text-3xl">Expenses by category</h1>
           <p className="mt-1 text-sm text-[#46516A]">Compare monthly spending and explore the entries behind each category.</p>
         </div>
-        <Link href="/upload" className="inline-flex min-h-11 items-center rounded-xl bg-[#1B2540] px-5 py-3 text-sm font-bold text-[#F7F3EC] hover:bg-[#293655] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#72571F]">Upload expenses</Link>
       </header>
       <section className="rounded-2xl border border-[#354261] bg-[#1B2540] p-5 text-[#F7F3EC] shadow-sm sm:p-6" aria-labelledby="expense-categories-heading">
         <div className="flex flex-wrap items-end justify-between gap-4">

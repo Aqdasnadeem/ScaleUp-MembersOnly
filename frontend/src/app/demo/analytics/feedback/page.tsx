@@ -75,7 +75,7 @@ export default function CustomerFeedbackNLPPage() {
         <MetricCard
           title="Total reviews"
           value={feedbackList.length}
-          subtitle="Included in this demo"
+          subtitle="Included in this preview"
           icon={Database}
         />
       </div>
